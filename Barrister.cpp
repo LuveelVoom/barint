@@ -8,6 +8,14 @@
 #include <cstdio>
 #include <fstream>
 #include <csignal>
+#include <atomic>
+#include <mutex>
+#include <thread>
+#include <pthread.h>
+#include <functional>
+#include <optional>
+#include <sstream>
+#include <climits>
 
 #include "toml/toml.hpp"
 
@@ -745,71 +753,122 @@ std::pair<unsigned, std::pair<int, int>> SearchState::ChooseBranchCell() const {
   return {0, {-1, -1}};
 }
 
-struct NodeCount { unsigned long n=0, adv=0; ~NodeCount(){ if (getenv("INTDBG")) fprintf(stderr, "nodes %lu\n", n);} };
+struct NodeCount { std::atomic<unsigned long> n{0}; ~NodeCount(){ if (getenv("INTDBG")) fprintf(stderr, "nodes %lu\n", n.load());} };
 inline NodeCount gNodes;
 
 // Progress: a node's weight counts as done when its subtree is finished, so the
 // total reaches 1 when the search ends. Treats both halves of every branch as
 // the same size, so it is only a rough guide (it tends to jump).
-static double gProgressDone = 0;
+static std::atomic<double> gProgressDone{0};
+static void AddProgress(double w) {
+  double cur = gProgressDone.load(std::memory_order_relaxed);
+  while (!gProgressDone.compare_exchange_weak(cur, cur + w, std::memory_order_relaxed)) {}
+}
 static auto gStartTime = std::chrono::steady_clock::now();
 static auto gLastProgress = std::chrono::steady_clock::now();
-static size_t gSolutionsSoFar = 0;
-static char gPath[33] = "";   // the current node's first 32 branch choices
+static std::atomic<size_t> gSolutionsSoFar{0};
+static thread_local char gPath[33] = "";   // the current node's first 32 branch choices
 void WriteResultsFile(const std::string &path, std::vector<Solution> &pats, const std::string &note);
 static void ResetProgress() {
   gProgressDone = 0;
   gPath[0] = 0;
   gStartTime = gLastProgress = std::chrono::steady_clock::now();
 }
+static std::mutex gProgressMutex;
+static std::atomic<size_t> gTasksDone{0};
+static size_t gTasksTotal = 0;
 static void MaybePrintProgress() {
+  std::unique_lock<std::mutex> lock(gProgressMutex, std::try_to_lock);
+  if (!lock.owns_lock())
+    return;
   auto now = std::chrono::steady_clock::now();
   if (now - gLastProgress < std::chrono::seconds(10))
     return;
   gLastProgress = now;
   double secs = std::chrono::duration<double>(now - gStartTime).count();
-  fprintf(stderr, "progress: %.4f%% (rough), path %s, %lu nodes, %zu solutions, %.0f s\n",
-          100.0 * gProgressDone, gPath, gNodes.n, gSolutionsSoFar, secs);
+  char tasks[64] = "";
+  if (gTasksTotal)
+    snprintf(tasks, sizeof tasks, ", tasks %zu/%zu", gTasksDone.load(), gTasksTotal);
+  fprintf(stderr, "progress: %.4f%% (rough)%s, path %s, %lu nodes, %zu solutions, %.0f s\n",
+          100.0 * gProgressDone.load(), tasks, gPath, gNodes.n.load(), gSolutionsSoFar.load(), secs);
 }
 // The results file is rewritten at most every 10 s (rewriting it after every
 // solution made long runs quadratic), at the end, and on Ctrl-C.
+// While running, the results file holds the solutions in the order found
+// (gLive); the final file is in search order.
 static auto gLastResultsWrite = std::chrono::steady_clock::now();
 static volatile std::sig_atomic_t gInterrupted = 0;
-static std::vector<Solution> *gResultsList = nullptr;
+static std::mutex gLiveMutex;
+static std::vector<Solution> gLive;
 static const std::string *gResultsPath = nullptr;
 static void OnInterrupt(int) { gInterrupted = 1; }
 static void MaybeWriteResults(bool force) {
-  if (!gResultsList || !gResultsPath)
+  if (!gResultsPath)
+    return;
+  std::unique_lock<std::mutex> lock(gLiveMutex, std::try_to_lock);
+  if (!lock.owns_lock())
     return;
   auto now = std::chrono::steady_clock::now();
   if (!force && now - gLastResultsWrite < std::chrono::seconds(10))
     return;
   gLastResultsWrite = now;
-  WriteResultsFile(*gResultsPath, *gResultsList, "search still running");
-}
-static void CheckInterrupt() {
-  if (!gInterrupted)
-    return;
-  if (gResultsList && gResultsPath)
-    WriteResultsFile(*gResultsPath, *gResultsList, "search interrupted");
-  fprintf(stderr, "interrupted: %zu solutions written to %s\n", gSolutionsSoFar,
-          gResultsPath ? gResultsPath->c_str() : "(none)");
-  std::exit(130);
+  WriteResultsFile(*gResultsPath, gLive, "search still running");
 }
 struct ProgressGuard {   // adds the node's weight minus what its children took
   double &passed; double weight;
-  ~ProgressGuard() { gProgressDone += weight - passed; }
+  ~ProgressGuard() { AddProgress(weight - passed); }
 };
 
+// Task split (normal mode): the tree is first walked to depth split-depth; each
+// node there becomes a task, and solutions found above that depth are kept in
+// order between them. Tasks run on `threads` threads; their outputs are joined
+// in task order, so stdout and the results equal a single-threaded run.
+static thread_local std::ostream *gOut = &std::cout;
+struct Task {
+  bool run = false, done = false;
+  std::optional<SearchState> st;
+  LifeStableState sai;           // stable state at interaction, as the node saw it
+  std::vector<Solution> sols;
+  std::string out;
+};
+static bool gCollecting = false;
+static unsigned gSplitDepth = 10;
+static std::vector<Task> *gTasks = nullptr;
+static std::ostringstream gCollectOut;
+static std::vector<Solution> gCollectSols;
+static void FlushCollected() {
+  if (gCollectSols.empty() && gCollectOut.str().empty())
+    return;
+  Task t;
+  t.done = true;
+  t.sols = std::move(gCollectSols);
+  t.out = gCollectOut.str();
+  gCollectSols.clear();
+  gCollectOut.str("");
+  gTasks->push_back(std::move(t));
+}
+
 void SearchState::SearchStep() {
-  gNodes.n++;
+  unsigned long nodeNo = ++gNodes.n;
   double passed = 0;
   ProgressGuard guard{passed, weight};
-  if ((gNodes.n & 4095) == 0) {
+  if (gInterrupted)
+    return;
+  if (gCollecting && depth >= gSplitDepth) {
+    passed = weight;   // counted when the task runs
+    gNodes.n--;
+    FlushCollected();
+    Task t;
+    t.run = true;
+    t.st.emplace(*this);
+    t.sai = *stableAtInteraction;
+    gTasks->push_back(std::move(t));
+    return;
+  }
+  if ((nodeNo & 4095) == 0) {
     MaybePrintProgress();
     MaybeWriteResults(false);
   }
-  CheckInterrupt();
 #ifdef DEBUG
   if (params->hasOracle) {
     if (!stable.CompatibleWith(params->oracle))
@@ -916,27 +975,27 @@ SearchState::SearchState(SearchParams &inparams,
 }
 
 void SearchState::PrintSolution(const Solution &solution) {
-  std::cout << "Winner:" << std::endl;
-  std::cout << "x = 0, y = 0, rule = LifeBellman" << std::endl;
+  (*gOut) << "Winner:" << std::endl;
+  (*gOut) << "x = 0, y = 0, rule = LifeBellman" << std::endl;
   LifeState state = params->startingState.state | solution.stable.state;
   LifeState marked = solution.stable.unknown | solution.stable.state;
   LifeState startingOff = (params->stable.state & ~params->startingState.state);
   state &= ~startingOff;
   marked &= ~startingOff;
-  std::cout << LifeBellmanRLEFor(state, marked) << std::endl;
+  (*gOut) << LifeBellmanRLEFor(state, marked) << std::endl;
 
   switch (solution.completionResult) {
   case CompletionResult::COMPLETED:
-    std::cout << "Completed:" << std::endl;
-    std::cout << solution.state.RLE() << std::endl;
+    (*gOut) << "Completed:" << std::endl;
+    (*gOut) << solution.state.RLE() << std::endl;
   break;
   case CompletionResult::INCONSISTENT:
-    std::cout << "Completion Failed: Inconsistent" << std::endl;
-    std::cout << LifeState().RLE() << std::endl;
+    (*gOut) << "Completion Failed: Inconsistent" << std::endl;
+    (*gOut) << LifeState().RLE() << std::endl;
   break;
   case CompletionResult::TIMEOUT:
-    std::cout << "Completion Failed: Timeout" << std::endl;
-    std::cout << LifeState().RLE() << std::endl;
+    (*gOut) << "Completion Failed: Timeout" << std::endl;
+    (*gOut) << LifeState().RLE() << std::endl;
   break;
   }
 }
@@ -944,7 +1003,7 @@ void SearchState::PrintSolution(const Solution &solution) {
 void SearchState::RecordOscillator() {
   unsigned period = DeterminePeriod(frontier.state, stable);
   if (period >= params->reportOscillatorsMinPeriod) {
-    std::cout << "Oscillating! Period: " << period << std::endl;
+    (*gOut) << "Oscillating! Period: " << period << std::endl;
 
     if(!(everActive.ZOI() & stable.unknown).IsEmpty()) {
       auto [result, completed] = stable.CompleteStable(
@@ -959,10 +1018,10 @@ void SearchState::RecordOscillator() {
     for(auto &r : GetSeparatedRotorDesc(frontier.state, stable, period)) {
       auto rotorDesc = r.ToString();
       if (seenRotors->contains(rotorDesc))
-        std::cout << "Known Rotor: " << rotorDesc << std::endl;
+        (*gOut) << "Known Rotor: " << rotorDesc << std::endl;
       else {
         seenRotors->insert(rotorDesc);
-        std::cout << "New Rotor: " << rotorDesc << std::endl;
+        (*gOut) << "New Rotor: " << rotorDesc << std::endl;
         RecordSolution();
       }
     }
@@ -999,7 +1058,7 @@ void SearchState::RecordSolution() {
       cur.Step();
     LifeState catalyst = still & ~(params->startingState.state & ~params->stable.state);
     bool recovered = ((cur ^ catalyst) & catalyst.ZOI()).IsEmpty();
-    std::cout << "INT check: still-life=" << (isStill ? "yes" : "NO")
+    (*gOut) << "INT check: still-life=" << (isStill ? "yes" : "NO")
               << " catalyst-region-restored-at-gen-" << T << "=" << (recovered ? "yes" : "NO")
               << std::endl;
   }
@@ -1009,8 +1068,10 @@ void SearchState::RecordSolution() {
 
   if (!params->metasearch) {
     PrintSolution(solution);
-    gResultsList = allSolutions;
-    gResultsPath = &params->outputFile;
+    {
+      std::lock_guard<std::mutex> lock(gLiveMutex);
+      gLive.push_back(solution);
+    }
     MaybeWriteResults(false);
   }
 }
@@ -1164,6 +1225,7 @@ std::vector<Solution> TrimSolutions(SearchParams &params, std::vector<Solution> 
 }
 
 #include "Distinct.inc"
+static void WriteDistinct(SearchParams &params, std::vector<Solution> &allSolutions, bool print, const std::string &state);
 
 void MetaSearchStep(unsigned round, std::vector<Solution> &allSolutions, SearchParams &params) {
   std::vector<Solution> roundSolutions;
@@ -1209,6 +1271,8 @@ void MetaSearchStep(unsigned round, std::vector<Solution> &allSolutions, SearchP
       newParams.maxFirstActiveGen = params.maxMetaFirstActiveGen;
     }
 
+    if (gInterrupted)
+      return;
     MetaSearchStep(round + 1, allSolutions, newParams);
   }
 }
@@ -1216,20 +1280,303 @@ void MetaSearchStep(unsigned round, std::vector<Solution> &allSolutions, SearchP
 void MetaSearch(SearchParams &params) {
   std::vector<Solution> allSolutions;
   MetaSearchStep(1, allSolutions, params);
+  if (gInterrupted) {
+    WriteResultsFile(params.outputFile, allSolutions, "metasearch interrupted (finished rounds only)");
+    WriteDistinct(params, allSolutions, false, "metasearch interrupted");
+    fprintf(stderr, "interrupted: %zu solutions written to %s\n", allSolutions.size(), params.outputFile.c_str());
+    exit(130);
+  }
   std::cout << "Summary!" << std::endl;
   PrintSummary(allSolutions);
   WriteResultsFile(params.outputFile, allSolutions, "metasearch complete");
+  WriteDistinct(params, allSolutions, true, "metasearch complete");
 }
 
-int main(int, char *argv[]) {
-  auto toml = toml::parse(argv[1]);
-  SearchParams params = SearchParams::FromToml(toml);
-  if (params.outputFile.empty()) {   // default: next to the input, <input>-results.rle
-    std::string base = argv[1];
-    if (base.size() > 5 && base.compare(base.size() - 5, 5, ".toml") == 0)
-      base.resize(base.size() - 5);
-    params.outputFile = base + "-results.rle";
+// ---- task runner, resume file, distinct / history output (barint) ----
+static_assert(std::is_trivially_copyable_v<Solution>, "resume file stores Solution as raw bytes");
+
+static uint64_t InputHash(const std::string &text, unsigned splitDepth) {
+  uint64_t h = 1469598103934665603ull;   // FNV-1a
+  for (unsigned char c : text) { h ^= c; h *= 1099511628211ull; }
+  h ^= splitDepth; h *= 1099511628211ull;
+  return h;
+}
+template <class T> static void PutRaw(std::ostream &f, const T &v) { f.write((const char *)&v, sizeof v); }
+template <class T> static bool GetRaw(std::istream &f, T &v) { return (bool)f.read((char *)&v, sizeof v); }
+
+// Raw binary of the finished run-tasks; only this build reads it back.
+static void WriteResume(const std::string &path, uint64_t hash, std::vector<Task> &tasks,
+                        std::unique_ptr<std::atomic<bool>[]> &done) {
+  std::string tmp = path + ".tmp";
+  {
+    std::ofstream f(tmp, std::ios::binary);
+    f << "barint-resume-1\n";
+    PutRaw(f, hash);
+    PutRaw(f, (uint64_t)tasks.size());
+    for (size_t i = 0; i < tasks.size(); i++) {
+      if (!tasks[i].run || !done[i].load())
+        continue;
+      PutRaw(f, (uint64_t)i);
+      PutRaw(f, (uint64_t)tasks[i].out.size());
+      f.write(tasks[i].out.data(), tasks[i].out.size());
+      PutRaw(f, (uint64_t)tasks[i].sols.size());
+      for (auto &sol : tasks[i].sols)
+        PutRaw(f, sol);
+    }
   }
+  std::rename(tmp.c_str(), path.c_str());
+}
+static size_t ReadResume(const std::string &path, uint64_t hash, std::vector<Task> &tasks) {
+  std::ifstream f(path, std::ios::binary);
+  if (!f) { std::cerr << "no resume file " << path << std::endl; exit(1); }
+  std::string magic;
+  std::getline(f, magic);
+  uint64_t h, n;
+  if (magic != "barint-resume-1" || !GetRaw(f, h) || !GetRaw(f, n)) { std::cerr << path << " is not a barint resume file" << std::endl; exit(1); }
+  if (h != hash || n != tasks.size()) {
+    std::cerr << path << " belongs to a different input, split-depth or build (" << n << " tasks there, " << tasks.size() << " here)" << std::endl;
+    exit(1);
+  }
+  size_t count = 0;
+  uint64_t i, len, ns;
+  while (GetRaw(f, i)) {
+    if (i >= tasks.size() || !tasks[i].run || !GetRaw(f, len)) { std::cerr << path << " is damaged" << std::endl; exit(1); }
+    tasks[i].out.resize(len);
+    f.read(tasks[i].out.data(), len);
+    GetRaw(f, ns);
+    tasks[i].sols.resize(ns);
+    for (auto &sol : tasks[i].sols)
+      GetRaw(f, sol);
+    if (!f) { std::cerr << path << " is damaged" << std::endl; exit(1); }
+    tasks[i].done = true;
+    tasks[i].st.reset();
+    count++;
+  }
+  return count;
+}
+
+// Returns the solutions in search order; sets interrupted if Ctrl-C stopped it.
+static std::vector<Solution> RunTasks(SearchParams &params, std::set<std::string> &seenRotors,
+                                      unsigned threads, const std::string &resumePath, bool resume,
+                                      uint64_t hash, bool &interrupted) {
+  std::vector<Task> tasks;
+  gTasks = &tasks;
+  gCollecting = true;
+  LifeStableState rootSai;
+  {
+    std::ostream *saved = gOut;
+    gOut = &gCollectOut;
+    SearchState root(params, gCollectSols, seenRotors, rootSai);
+    ResetProgress();
+    root.SearchStep();
+    gOut = saved;
+  }
+  FlushCollected();
+  gCollecting = false;
+
+  size_t nrun = 0;
+  for (auto &t : tasks) nrun += t.run;
+  gTasksTotal = nrun;
+  std::unique_ptr<std::atomic<bool>[]> done(new std::atomic<bool>[tasks.size()]);
+  for (size_t i = 0; i < tasks.size(); i++) done[i] = !tasks[i].run;
+  if (resume) {
+    size_t loaded = ReadResume(resumePath, hash, tasks);
+    for (size_t i = 0; i < tasks.size(); i++)
+      if (tasks[i].run && tasks[i].done) {
+        done[i] = true;
+        AddProgress(1.0 / (1ull << std::min(params.splitDepth, 60u)));   // rough: tasks sit at split-depth
+        gSolutionsSoFar += tasks[i].sols.size();
+      }
+    gTasksDone = loaded;
+    std::cerr << "resumed: " << loaded << " of " << nrun << " tasks already done" << std::endl;
+  }
+  std::cerr << nrun << " tasks at depth " << params.splitDepth << " on " << threads << " thread" << (threads == 1 ? "" : "s") << std::endl;
+
+  std::atomic<size_t> next{0};
+  auto worker = [&]() {
+    for (;;) {
+      if (gInterrupted) return;
+      size_t i = next++;
+      if (i >= tasks.size()) return;
+      Task &t = tasks[i];
+      if (done[i].load()) continue;
+      std::ostringstream os;
+      gOut = &os;
+      std::vector<Solution> sols;
+      LifeStableState sai = t.sai;
+      SearchState st = *t.st;
+      st.allSolutions = &sols;
+      st.stableAtInteraction = &sai;
+      st.SearchStep();
+      gOut = &std::cout;
+      if (gInterrupted) return;   // unfinished: not marked done
+      t.sols = std::move(sols);
+      t.out = os.str();
+      t.st.reset();
+      gTasksDone++;
+      done[i] = true;
+    }
+  };
+  // Same stack as the main thread (16 MB in the Makefile): the search recurses deeply.
+  std::function<void()> body = worker;
+  auto trampoline = [](void *p) -> void * { (*(std::function<void()> *)p)(); return nullptr; };
+  std::vector<pthread_t> pool(threads);
+  pthread_attr_t attr;
+  pthread_attr_init(&attr);
+  pthread_attr_setstacksize(&attr, 0x1000000);
+  for (unsigned k = 0; k < threads; k++)
+    if (pthread_create(&pool[k], &attr, trampoline, &body) != 0) { std::cerr << "cannot start thread" << std::endl; exit(1); }
+  pthread_attr_destroy(&attr);
+
+  // Main thread: print finished tasks' output in order, save the resume file now and then.
+  size_t printed = 0;
+  auto lastResume = std::chrono::steady_clock::now();
+  size_t doneAtLastResume = gTasksDone;
+  auto flushPrinted = [&]() {
+    while (printed < tasks.size() && done[printed].load()) {
+      std::cout << tasks[printed].out << std::flush;
+      printed++;
+    }
+  };
+  for (;;) {
+    bool all = true;
+    for (size_t i = printed; i < tasks.size() && all; i++) all = done[i].load();
+    flushPrinted();
+    if (all || gInterrupted) break;
+    std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    auto now = std::chrono::steady_clock::now();
+    if (params.maxTime > 0 && now - gStartTime > std::chrono::seconds(params.maxTime)) {
+      std::cerr << "max-time reached" << std::endl;
+      gInterrupted = 1;
+    }
+    if (now - lastResume > std::chrono::seconds(60) && gTasksDone != doneAtLastResume) {
+      WriteResume(resumePath, hash, tasks, done);
+      lastResume = now;
+      doneAtLastResume = gTasksDone;
+    }
+  }
+  for (auto &th : pool) pthread_join(th, nullptr);
+  flushPrinted();
+  interrupted = gInterrupted;
+  if (interrupted)
+    WriteResume(resumePath, hash, tasks, done);
+  else
+    std::remove(resumePath.c_str());
+
+  std::vector<Solution> all;
+  for (size_t i = 0; i < tasks.size(); i++)
+    if (done[i].load())
+      all.insert(all.end(), tasks[i].sols.begin(), tasks[i].sols.end());
+  return all;
+}
+
+static std::string OutputPath(const std::string &results, const std::string &suffix) {
+  std::string path = results;
+  if (path.size() > 12 && path.compare(path.size() - 12, 12, "-results.rle") == 0)
+    path.resize(path.size() - 12);
+  else if (path.size() > 4 && path.compare(path.size() - 4, 4, ".rle") == 0)
+    path.resize(path.size() - 4);
+  return path + suffix;
+}
+
+// Same 70x70 tiles, 8 per row, as PrintSummary; starting active cells state 1, the rest state 3.
+static void WriteHistoryFile(const std::string &path, const SearchParams &params, std::vector<Solution> &pats, const std::string &note) {
+  LifeState active = params.startingState.state & ~params.stable.state;
+  const unsigned spacing = 70;
+  std::ostringstream body;
+  unsigned rows = (pats.size() + 7) / 8;
+  std::string line;
+  auto emit = [&](char c, unsigned n) {
+    if (!n) return;
+    std::string tok = (n > 1 ? std::to_string(n) : "") + c;
+    if (line.size() + tok.size() > 70) { body << line << "\n"; line.clear(); }
+    line += tok;
+  };
+  unsigned pendingRows = 0;
+  for (unsigned r = 0; r < rows; r++) {
+    for (unsigned j = 0; j < spacing; j++) {
+      char cur = 0; unsigned run = 0;
+      std::vector<std::pair<char, unsigned>> runs;
+      for (unsigned k = 0; k < 8; k++) {
+        size_t idx = r * 8 + k;
+        for (unsigned i = 0; i < spacing; i++) {
+          char c = '.';
+          if (idx < pats.size() && i < N && j < 64) {
+            int x = (int)i - (int)N / 2, y = (int)j - 32;
+            if (pats[idx].state.GetSafe(x, y)) c = active.GetSafe(x, y) ? 'A' : 'C';
+          }
+          if (c == cur) run++; else { if (run) runs.push_back({cur, run}); cur = c; run = 1; }
+        }
+      }
+      if (run) runs.push_back({cur, run});
+      if (!runs.empty() && runs.back().first == '.') runs.pop_back();
+      if (runs.empty()) { pendingRows++; continue; }
+      if (pendingRows) { emit('$', pendingRows); pendingRows = 0; }
+      for (auto [c, n] : runs) emit(c, n);
+      pendingRows = 1;
+    }
+  }
+  emit('!', 1);
+  body << line << "\n";
+  std::string tmp = path + ".tmp";
+  {
+    std::ofstream f(tmp);
+    f << "#C " << pats.size() << " solution(s), " << note << "\n";
+    f << "x = 0, y = 0, rule = " << gIntRule.name << "History\n" << body.str();
+  }
+  std::rename(tmp.c_str(), path.c_str());
+}
+
+static void WriteDistinct(SearchParams &params, std::vector<Solution> &allSolutions, bool print, const std::string &state) {
+  if (!params.distinctResults || allSolutions.empty())
+    return;
+  std::string note;
+  auto distinct = DistinctSolutions(params, allSolutions, note);
+  note += ", " + state;
+  std::string path = OutputPath(params.outputFile, "-distinct.rle");
+  WriteResultsFile(path, distinct, note);
+  std::cerr << "distinct: " << note << ", written to " << path << std::endl;
+  if (params.historyOutput) {
+    std::string hpath = OutputPath(params.outputFile, "-distinct-history.rle");
+    WriteHistoryFile(hpath, params, distinct, note);
+  }
+  if (print && params.printSummary) {
+    std::cout << "Distinct solutions: " << note << std::endl;
+    PrintSummary(distinct);
+  }
+}
+
+int main(int argc, char *argv[]) {
+  std::string input;
+  int cliThreads = -1, cliSplit = -1, cliMaxTime = -1;
+  bool resume = false;
+  for (int a = 1; a < argc; a++) {
+    std::string arg = argv[a];
+    if (arg == "--threads" && a + 1 < argc) cliThreads = atoi(argv[++a]);
+    else if (arg == "--split-depth" && a + 1 < argc) cliSplit = atoi(argv[++a]);
+    else if (arg == "--max-time" && a + 1 < argc) cliMaxTime = atoi(argv[++a]);
+    else if (arg == "--resume") resume = true;
+    else if (arg[0] == '-') {
+      std::cerr << "usage: barint search.toml [--threads n] [--split-depth n] [--max-time s] [--resume]" << std::endl;
+      return 1;
+    } else input = arg;
+  }
+  if (input.empty()) {
+    std::cerr << "usage: barint search.toml [--threads n] [--split-depth n] [--max-time s] [--resume]" << std::endl;
+    return 1;
+  }
+  auto toml = toml::parse(input);
+  SearchParams params = SearchParams::FromToml(toml);
+  if (cliThreads >= 0) params.threads = cliThreads;
+  if (cliSplit >= 0) params.splitDepth = cliSplit;
+  if (cliMaxTime >= 0) params.maxTime = cliMaxTime;
+  if (params.threads == 0) params.threads = std::max(1u, std::thread::hardware_concurrency());
+  gSplitDepth = params.splitDepth;
+  std::string base = input;
+  if (base.size() > 5 && base.compare(base.size() - 5, 5, ".toml") == 0)
+    base.resize(base.size() - 5);
+  if (params.outputFile.empty())   // default: next to the input, <input>-results.rle
+    params.outputFile = base + "-results.rle";
   std::cerr << "Results are written to " << params.outputFile << " as they are found" << std::endl;
 
   if (params.maxCellActiveWindowGens != -1 &&
@@ -1241,6 +1588,8 @@ int main(int, char *argv[]) {
     std::cout << "max-cell-active-streak is higher than allowed by the hardcoded value!" << std::endl; exit(1);
   }
 
+  gResultsPath = &params.outputFile;
+  std::signal(SIGINT, OnInterrupt);
   if (params.metasearch) {
     MetaSearch(params);
   } else {
@@ -1253,31 +1602,35 @@ int main(int, char *argv[]) {
       seenRotors.insert(r);
     }
 
-    gResultsList = &allSolutions;
-    gResultsPath = &params.outputFile;
-    std::signal(SIGINT, OnInterrupt);
-    SearchState search(params, allSolutions, seenRotors, stableAtInteraction);
-    ResetProgress();
-    search.SearchStep();
-    fprintf(stderr, "progress: %.4f%%, %lu nodes, %zu solutions, search complete\n", 100.0 * gProgressDone, gNodes.n, allSolutions.size());
-    WriteResultsFile(params.outputFile, allSolutions, "search complete");
-
-    if (params.distinctResults && !allSolutions.empty()) {
-      std::string note;
-      auto distinct = DistinctSolutions(params, allSolutions, note);
-      std::string path = params.outputFile;
-      if (path.size() > 12 && path.compare(path.size() - 12, 12, "-results.rle") == 0)
-        path.resize(path.size() - 12);
-      else if (path.size() > 4 && path.compare(path.size() - 4, 4, ".rle") == 0)
-        path.resize(path.size() - 4);
-      path += "-distinct.rle";
-      WriteResultsFile(path, distinct, note);
-      std::cerr << "distinct: " << note << ", written to " << path << std::endl;
-      if (params.printSummary) {
-        std::cout << "Distinct solutions: " << note << std::endl;
-        PrintSummary(distinct);
+    std::string resumePath = base + ".resume";
+    if (params.reportOscillators) {
+      // seenRotors is shared across the tree: no task split
+      if (params.threads > 1) std::cerr << "report-oscillators: running on one thread" << std::endl;
+      SearchState search(params, allSolutions, seenRotors, stableAtInteraction);
+      ResetProgress();
+      search.SearchStep();
+    } else {
+      std::ifstream tf(input);
+      std::string text((std::istreambuf_iterator<char>(tf)), std::istreambuf_iterator<char>());
+      bool interrupted = false;
+      allSolutions = RunTasks(params, seenRotors, params.threads, resumePath, resume,
+                              InputHash(text, params.splitDepth), interrupted);
+      if (interrupted) {
+        WriteResultsFile(params.outputFile, allSolutions, "search interrupted (finished tasks only)");
+        WriteDistinct(params, allSolutions, false, "search interrupted");
+        fprintf(stderr, "interrupted: %zu solutions from %zu finished tasks written to %s; continue with --resume (%s)\n",
+                allSolutions.size(), gTasksDone.load(), params.outputFile.c_str(), resumePath.c_str());
+        return 130;
       }
     }
+    if (gInterrupted) {
+      WriteResultsFile(params.outputFile, allSolutions, "search interrupted");
+      fprintf(stderr, "interrupted: %zu solutions written to %s\n", allSolutions.size(), params.outputFile.c_str());
+      return 130;
+    }
+    fprintf(stderr, "progress: %.4f%%, %lu nodes, %zu solutions, search complete\n", 100.0 * gProgressDone.load(), gNodes.n.load(), allSolutions.size());
+    WriteResultsFile(params.outputFile, allSolutions, "search complete");
+    WriteDistinct(params, allSolutions, true, "search complete");
 
     if (params.printSummary) {
       std::cout << "All solutions:" << std::endl;

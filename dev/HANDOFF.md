@@ -1,10 +1,34 @@
-# barrINTer: handoff and change notes
+# barint: handoff and change notes
 
-barrINTer = barrister-int2 from `life-misc/testing-int-barrister`, made its own repository on
+barint = barrister-int2 from `life-misc/testing-int-barrister`, made its own repository on
 2026-11-28 (history kept via `git subtree split`). Layout: source at the top level (upstream file
-names kept), `tests/` (was `tests-int/`), `work/`, binary `barrINTer`. Dropped from the tree (still
+names kept), `tests/` (was `tests-int/`), `work/`, binary `barint`. Dropped from the tree (still
 in history): `barrister-int/` (first port), `LifeStableState.life.hpp.orig`, `.gitmodules`.
 The old folder in life-misc is still there (a stopped job from 10 Nov runs its binary).
+
+## 2026-11-28 (later): renamed barint; tasks, threads, resume, max-time, history output
+
+- Renamed barrINTer -> barint (folder, binary).
+- Normal mode always runs as tasks (`RunTasks`): collection walk to `split-depth` (default 10),
+  solutions found above it kept between the tasks in order; per-task stdout buffer (`gOut`,
+  thread_local) and solution list; each task keeps a copy of `stableAtInteraction` as its node saw
+  it. Threads are pthreads with a 16 MB stack (std::thread's 512 KB crashed: deep recursion).
+  Main thread prints finished tasks in order, writes `<input>.resume` every 60 s and on stop.
+  Checked: intB, minimal, c4ship byte-identical for 1 and 4 threads and split-depth 0/10/20/30/40;
+  stdout equal to the old binary apart from the new Distinct section; intA 4 threads = old output.
+- Speed: no gain on the test searches. minimal: time is in CompleteStable (minimise-results)
+  inside one task; c4ship: 0.66 s, mostly serial. intA: 90 s -> 77 s on 4 threads. The work sits
+  in few tasks (minimal: 652 of 653 done after 0.5 s; intA: none of 529 done after 3 s).
+  Next step would be dynamic splitting (busy threads hand off untried branches), not done.
+- Resume: stores finished tasks (stdout text + raw Solution bytes; Solution is trivially
+  copyable, static_assert). Checked: interrupt + `--resume` gives byte-identical stdout, results and
+  distinct files; a resume file from another input is refused. Coarse when one task holds the work.
+- `max-time` / `--max-time`: sets the interrupt flag from the main loop.
+- `history-output`: `<input>-distinct-history.rle`; checked: same live cells as the distinct file.
+  Whether Golly reads `<INT rule>History` / `MAP...History` names was not checked here.
+- Inert pieces (investigated, not changed): on c4ship all 601 results with dropped pieces have
+  cells the search itself set ON (242 also have completion cells). A safe search-time prune would
+  need to know a cell never affects the reaction before the end; rejected for now.
 
 ## 2026-11-28: results-file throttle, distinct results
 

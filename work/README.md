@@ -1,6 +1,6 @@
 # work/
 
-Searches run with barrINTer and its earlier versions (`barrister-int`, the first port, and
+Searches run with barint and its earlier versions (`barrister-int`, the first port, and
 `barrister-int2`, both in the git history), plus their post-processing.
 `pipeline/pipeline.sh` still calls the first port by its old path.
 

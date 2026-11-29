@@ -90,6 +90,10 @@ public:
   bool pipeResults;
   std::string outputFile;
   bool distinctResults;
+  bool historyOutput;
+  unsigned threads;
+  unsigned splitDepth;
+  unsigned maxTime;
 
   bool debug;
   bool hasOracle;
@@ -182,6 +186,10 @@ SearchParams SearchParams::FromToml(toml::value &toml) {
   }
   params.outputFile = toml::find_or(toml, "output-file", "");
   params.distinctResults = toml::find_or(toml, "distinct-results", true);
+  params.historyOutput = toml::find_or(toml, "history-output", false);
+  params.threads = toml::find_or(toml, "threads", 1);
+  params.splitDepth = toml::find_or(toml, "split-depth", 10);
+  params.maxTime = toml::find_or(toml, "max-time", 0);
 
   std::string rle = toml::find<std::string>(toml, "pattern");
   LifeHistoryState pat = LifeHistoryState::ParseWHeader(rle);

@@ -14,10 +14,10 @@ else
 	INSTRUMENTFLAGS =
 endif
 
-all: barrINTer
+all: barint
 
-barrINTer: Barrister.cpp LifeAPI.h *.hpp *.inc
-	$(CC) $(CFLAGS) $(INSTRUMENTFLAGS) -o barrINTer Barrister.cpp $(LDFLAGS)
+barint: Barrister.cpp LifeAPI.h *.hpp *.inc
+	$(CC) $(CFLAGS) $(INSTRUMENTFLAGS) -o barint Barrister.cpp $(LDFLAGS)
 CompleteStill: CompleteStill.cpp LifeAPI.h *.hpp bitslicing/*.hpp
 	$(CC) $(CFLAGS) $(INSTRUMENTFLAGS) -o CompleteStill CompleteStill.cpp $(LDFLAGS)
 CalculateRotors: CalculateRotors.cpp LifeAPI.h *.hpp bitslicing/*.hpp

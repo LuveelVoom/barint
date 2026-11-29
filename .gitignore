@@ -1,7 +1,7 @@
 # upstream clone (mvr/barrister at 9fb5e0c), not republished here
 upstream/
 # build products
-barrINTer
+barint
 Barrister
 CompleteStill
 CalculateRotors
@@ -23,3 +23,4 @@ work/pi/R6.out
 __pycache__/
 .DS_Store
 *.tmp
+*.resume

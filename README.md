@@ -1,4 +1,4 @@
-# barrINTer
+# barint
 
 Barrister (Mitchell Riley's catalyst searcher, [mvr/barrister](https://github.com/mvr/barrister),
 upstream commit 9fb5e0c) for isotropic non-totalistic (Hensel) and MAP rules. The still-life solver
@@ -6,7 +6,7 @@ is driven by the rule's own 3×3 table, so any INT or MAP rule without B0 works.
 
 ```
 make
-./barrINTer search.toml
+./barint search.toml
 ```
 
 Apple clang++; toml11 is included as a plain copy in `toml/`. The search source keeps upstream's
@@ -20,11 +20,28 @@ file names (`Barrister.cpp` etc.). The full parameter reference is upstream's, i
 | `rule` | `"B3/S23"` | Hensel INT, B/S, or `MAP…` |
 | `output-file` | `<input>-results.rle` | all solutions, one per 70×70 tile, 8 per row |
 | `distinct-results` | `true` | also write `<input>-distinct.rle` (below) |
+| `history-output` | `false` | also write `<input>-distinct-history.rle`: same tiles in `<rule>History`, starting active cells state 1, the rest state 3 |
+| `threads` | `1` | `0` = all cores |
+| `split-depth` | `10` | depth at which the tree is cut into tasks |
+| `max-time` | `0` (none) | seconds; then stops as on Ctrl-C |
 
 - Each completed result gets an `INT check:` line: stable in the rule, catalyst region restored.
-- stderr gets a progress line every 10 s. The results file is rewritten at most every 10 s, at
-  the end, and on Ctrl-C (which then exits).
-- **Distinct results**, written at the end to `<input>-distinct.rle` and printed as
+Command line: `./barint search.toml [--threads n] [--split-depth n] [--max-time s] [--resume]`
+(overrides the keys).
+
+- stderr gets a progress line every 10 s. The results file is rewritten at most every 10 s and at
+  the end.
+- **Tasks and threads.** The tree is walked to `split-depth`; each node there is a task, run on
+  `threads` threads. Outputs are joined in task order, so stdout and all result files are the same
+  for any thread count. The speedup depends on how the work spreads over the tasks: often one
+  task holds most of it (`tests/intA.toml`: 77 s on 4 threads vs about 90 s on one).
+- **Ctrl-C / max-time** stop the run, write the results of the finished tasks and the distinct
+  list, and save `<input>.resume`. `--resume` skips the finished tasks; the final output equals an
+  uninterrupted run. Unfinished tasks restart from their beginning. The resume file is
+  tied to the input file's text, `split-depth` and the build, and is deleted when a run finishes.
+  Not with `report-oscillators` (always one thread, no resume) or metasearch (Ctrl-C keeps the
+  finished rounds, no resume).
+- **Distinct results**, written at the end (also on Ctrl-C and after a metasearch) to `<input>-distinct.rle` and printed as
   "Distinct solutions". The full list is not changed. For each completed result:
   1. Pieces of the catalyst (separated by at least two dead cells) whose removal leaves the
      evolution unchanged until recovery + `min-stable-interval` are dropped.
@@ -44,8 +61,8 @@ outside the box is never found. More in [dev/HANDOFF.md](dev/HANDOFF.md).
 
 ## Tests
 
-`bash tests/run.sh` runs the known-answer searches below (about 10 s) and checks every
-distinct-results merge by simulation (`tests/distinct_check.py`, needs casim next to this folder).
+`bash tests/run.sh` runs the known-answer searches below (about 10 s), checks every
+distinct-results merge by simulation and that 4 threads give the same output as 1 (`tests/distinct_check.py`, needs casim next to this folder).
 
 | Input | Rule | Solutions | Distinct |
 |---|---|---|---|

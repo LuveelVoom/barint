@@ -1,5 +1,5 @@
-# Checks barrINTer's distinct-results merges by simulation.
-#   DISTINCTDBG=1 ./barrINTer search.toml 2> dbg.txt; python3 tests/distinct_check.py dbg.txt
+# Checks barint's distinct-results merges by simulation.
+#   DISTINCTDBG=1 ./barint search.toml 2> dbg.txt; python3 tests/distinct_check.py dbg.txt
 # For every result merged into a class, its world (needed cells + starting active cells)
 # must evolve like the class representative's up to one of the 8 symmetries, a time
 # shift and a translation, from the first generation both exist to generation G.

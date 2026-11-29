@@ -1,4 +1,4 @@
-// Distinct solutions (barrINTer). Merges results that are the same reaction;
+// Distinct solutions (barint). Merges results that are the same reaction;
 // the full list is unchanged. Included by Barrister.cpp after TrimSolutions.
 //   1. Pieces of the stable part (8-connected at distance <= 2, so pieces are
 //      >= 2 dead cells apart and stable on their own) whose removal leaves the
@@ -191,6 +191,11 @@ std::vector<Solution> DistinctSolutions(const SearchParams &params, const std::v
     unsigned T = s.recoveryGen + params.minStableInterval;
     CellList needed = NeededPart(s.state, active, T);
     if (needed.size() < CentredCells(s.state & ~active).size()) inertDropped++;
+    if (getenv("DISTINCTDBG")) {   // where the dropped cells came from
+      LifeState dropped = (s.state & ~active) & ~StateOf(needed);
+      fprintf(stderr, "DINERT %zu search %u completion %u\n", (size_t)(&s - &solutions[0]),
+              (dropped & s.stable.state).GetPop(), (dropped & s.completed & ~s.stable.state).GetPop());
+    }
     CellList key = CanonicalKey(needed, info);
     Solution r = s;
     r.state = StateOf(needed) | active;
