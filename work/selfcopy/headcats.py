@@ -9,7 +9,7 @@
 # leaves alone (a 12-cell p2 oscillator) are marked "same as the head alone".
 import sys, os, math, collections, multiprocessing as mp
 HERE=os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../../casim")); import casim as C
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../casim")); import casim as C
 R="B2i3/S23-c"; WIN=40; STAY=30
 if "--window" in sys.argv:   # the TOML's active-window maximum
     k=sys.argv.index("--window"); WIN=int(sys.argv[k+1]); del sys.argv[k:k+2]

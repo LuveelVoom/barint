@@ -1,6 +1,6 @@
 # usage: conduitcheck.py rule object_rle out1 [...]: find results where an isolated copy of the object
 # (any orientation, nothing else within 2 cells) appears after the catalyst's first hit.
-import sys, os; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../../casim"))
+import sys, os; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../casim"))
 import casim as C
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from align import offset

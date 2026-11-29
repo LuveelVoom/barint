@@ -1,0 +1,216 @@
+// Distinct solutions (barrINTer). Merges results that are the same reaction;
+// the full list is unchanged. Included by Barrister.cpp after TrimSolutions.
+//   1. Pieces of the stable part (8-connected at distance <= 2, so pieces are
+//      >= 2 dead cells apart and stable on their own) whose removal leaves the
+//      evolution unchanged until recovery + min-stable-interval are dropped.
+//   2. Results equal after a shift along the starting object's path by whole
+//      periods, or after a symmetry of the rule mapping the starting object to
+//      one of its own phases (moving the same way), are merged.
+// Only COMPLETED results take part; the others are kept as they are.
+// Coordinates: x = column, y = bit, both taken into [-32, 32).
+
+typedef std::vector<std::pair<int, int>> CellList;
+
+static CellList CentredCells(const LifeState &s) {
+  CellList out;
+  for (auto [x, y] : s.OnCells())
+    out.push_back({x >= 32 ? x - 64 : x, y >= 32 ? y - 64 : y});
+  std::sort(out.begin(), out.end());
+  return out;
+}
+static LifeState StateOf(const CellList &cells) {
+  LifeState s;
+  for (auto [x, y] : cells)
+    s.Set((x + 64) & 63, (y + 64) & 63);
+  return s;
+}
+static std::pair<int, int> TransformCell(int t, int x, int y) {
+  switch (t) {
+  case 0: return {x, y};   case 1: return {-x, y};  case 2: return {x, -y};  case 3: return {-x, -y};
+  case 4: return {y, x};   case 5: return {-y, x};  case 6: return {y, -x};  default: return {-y, -x};
+  }
+}
+// Shape up to translation: cells moved so the bounding box starts at (0, 0).
+static std::pair<CellList, std::pair<int, int>> Normalised(CellList c) {
+  int mx = INT32_MAX, my = INT32_MAX;
+  for (auto [x, y] : c) { mx = std::min(mx, x); my = std::min(my, y); }
+  for (auto &p : c) { p.first -= mx; p.second -= my; }
+  std::sort(c.begin(), c.end());
+  return {c, {mx, my}};
+}
+// Is transform t a symmetry of the rule table? (index bits as in IntIndex9)
+static bool RuleHasSymmetry(int t) {
+  static const int ox[8] = {1, 0, -1, 1, -1, 1, 0, -1}, oy[8] = {1, 1, 1, 0, 0, -1, -1, -1};
+  // bit b (0..7) is the neighbour at (ox[b], oy[b]); bit 8 the centre
+  int perm[8];
+  for (int b = 0; b < 8; b++) {
+    auto [tx, ty] = TransformCell(t, ox[b], oy[b]);
+    for (int c = 0; c < 8; c++)
+      if (ox[c] == tx && oy[c] == ty) perm[b] = c;
+  }
+  for (unsigned idx = 0; idx < 512; idx++) {
+    unsigned tidx = idx & 256;
+    for (int b = 0; b < 8; b++)
+      if (idx & (1u << b)) tidx |= 1u << perm[b];
+    if (gIntRule.next[idx] != gIntRule.next[tidx])
+      return false;
+  }
+  return true;
+}
+
+struct DistinctInfo {
+  bool moving = false;            // starting object is a spaceship
+  unsigned period = 0;            // 0: no period found (no shifts, no phase-shifted mirrors)
+  std::pair<int, int> d{0, 0};    // displacement per period
+  std::vector<std::pair<int, std::pair<int, int>>> maps;  // (transform, offset), identity first
+  std::string summary;
+};
+
+static DistinctInfo AnalyseStart(const SearchParams &params) {
+  DistinctInfo info;
+  info.maps.push_back({0, {0, 0}});
+  LifeState startingActive = params.startingState.state & ~params.stable.state;
+  LifeState startingStableOff = params.stable.state & ~params.startingState.state;
+  if (startingActive.IsEmpty() || !startingStableOff.IsEmpty()) {
+    info.summary = "no shifts or symmetries (start has no active cells, or stable cells that start OFF)";
+    return info;
+  }
+  std::vector<CellList> phases{CentredCells(startingActive)};
+  LifeState s = startingActive;
+  auto n0 = Normalised(phases[0]);
+  for (unsigned g = 1; g <= 256; g++) {
+    s.Step();
+    CellList c = CentredCells(s);
+    if (c.empty()) break;
+    auto n = Normalised(c);
+    if (n.first == n0.first) {
+      info.period = g;
+      info.d = {n.second.first - n0.second.first, n.second.second - n0.second.second};
+      info.moving = info.d != std::make_pair(0, 0);
+      break;
+    }
+    phases.push_back(c);
+  }
+  if (!info.period) {
+    info.summary = "starting object has no period <= 256: no shifts or symmetries";
+    return info;
+  }
+  for (int t = 1; t < 8; t++) {
+    if (!RuleHasSymmetry(t) || TransformCell(t, info.d.first, info.d.second) != info.d)
+      continue;
+    CellList tc;
+    for (auto [x, y] : phases[0]) tc.push_back(TransformCell(t, x, y));
+    auto nt = Normalised(tc);
+    for (unsigned j = 0; j < info.period; j++) {
+      auto nj = Normalised(phases[j]);
+      if (nj.first == nt.first) {
+        info.maps.push_back({t, {nj.second.first - nt.second.first, nj.second.second - nt.second.second}});
+        break;
+      }
+    }
+  }
+  std::ostringstream o;
+  o << "starting object: period " << info.period;
+  if (info.moving) o << ", moves (" << info.d.first << "," << info.d.second << ")";
+  o << ", " << info.maps.size() - 1 << " symmetr" << (info.maps.size() == 2 ? "y" : "ies") << " used";
+  info.summary = o.str();
+  return info;
+}
+
+// The stable part with inert pieces removed.
+static CellList NeededPart(const LifeState &world, const LifeState &active, unsigned T) {
+  CellList rest = CentredCells(world & ~active);
+  std::vector<CellList> pieces;
+  std::vector<bool> used(rest.size(), false);
+  for (size_t i = 0; i < rest.size(); i++) {
+    if (used[i]) continue;
+    CellList piece{rest[i]};
+    used[i] = true;
+    for (size_t k = 0; k < piece.size(); k++)
+      for (size_t m = 0; m < rest.size(); m++)
+        if (!used[m] && std::abs(rest[m].first - piece[k].first) <= 2 && std::abs(rest[m].second - piece[k].second) <= 2) {
+          used[m] = true;
+          piece.push_back(rest[m]);
+        }
+    pieces.push_back(piece);
+  }
+  std::vector<LifeState> full{world};
+  for (unsigned g = 0; g < T; g++) { full.push_back(full.back()); full.back().Step(); }
+  LifeState kept = world;
+  CellList needed;
+  for (auto &piece : pieces) {
+    LifeState p = StateOf(piece);
+    LifeState w = world & ~p;
+    bool inert = true;
+    for (unsigned g = 1; g <= T && inert; g++) {
+      w.Step();
+      inert = (w | p) == full[g];
+    }
+    if (!inert)
+      needed.insert(needed.end(), piece.begin(), piece.end());
+  }
+  std::sort(needed.begin(), needed.end());
+  return needed;
+}
+
+static CellList CanonicalKey(const CellList &cells, const DistinctInfo &info) {
+  CellList best;
+  bool first = true;
+  for (auto &[t, off] : info.maps) {
+    CellList c;
+    for (auto [x, y] : cells) {
+      auto [tx, ty] = TransformCell(t, x, y);
+      c.push_back({tx + off.first, ty + off.second});
+    }
+    if (info.moving && !c.empty()) {   // shift by whole periods: smallest projection into [0, |d|^2)
+      long dd = (long)info.d.first * info.d.first + (long)info.d.second * info.d.second;
+      long mn = LONG_MAX;
+      for (auto [x, y] : c) mn = std::min(mn, (long)x * info.d.first + (long)y * info.d.second);
+      long k = -(long)std::floor((double)mn / dd);
+      for (auto &p : c) { p.first += k * info.d.first; p.second += k * info.d.second; }
+    }
+    std::sort(c.begin(), c.end());
+    if (first || c < best) { best = c; first = false; }
+  }
+  return best;
+}
+
+std::vector<Solution> DistinctSolutions(const SearchParams &params, const std::vector<Solution> &solutions, std::string &summary) {
+  DistinctInfo info = AnalyseStart(params);
+  LifeState active = params.startingState.state & ~params.stable.state;
+  std::map<CellList, size_t> seen;
+  if (getenv("DISTINCTDBG")) {
+    fprintf(stderr, "DRULE %s\nDACTIVE", gIntRule.name.c_str());
+    for (auto [x, y] : CentredCells(active)) fprintf(stderr, " %d,%d", x, y);
+    fprintf(stderr, "\n");
+  }
+  std::vector<Solution> out;
+  size_t inertDropped = 0;
+  for (auto &s : solutions) {
+    if (s.completionResult != CompletionResult::COMPLETED) { out.push_back(s); continue; }
+    unsigned T = s.recoveryGen + params.minStableInterval;
+    CellList needed = NeededPart(s.state, active, T);
+    if (needed.size() < CentredCells(s.state & ~active).size()) inertDropped++;
+    CellList key = CanonicalKey(needed, info);
+    Solution r = s;
+    r.state = StateOf(needed) | active;
+    if (getenv("DISTINCTDBG")) {
+      auto f = seen.find(key);
+      fprintf(stderr, "DCLASS %zu %zu", &s - &solutions[0], f == seen.end() ? out.size() : f->second);
+      for (auto [x, y] : needed) fprintf(stderr, " %d,%d", x, y);
+      fprintf(stderr, "\n");
+    }
+    auto it = seen.find(key);
+    if (it == seen.end()) {
+      seen[key] = out.size();
+      out.push_back(r);
+    } else if (needed.size() < CentredCells(out[it->second].state & ~active).size()) {
+      out[it->second] = r;   // keep the smallest
+    }
+  }
+  std::ostringstream o;
+  o << out.size() << " distinct of " << solutions.size() << " (" << inertDropped
+    << " had pieces that never matter; " << info.summary << ")";
+  summary = o.str();
+  return out;
+}

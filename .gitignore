@@ -1,12 +1,15 @@
 # upstream clone (mvr/barrister at 9fb5e0c), not republished here
-barrister/
+upstream/
 # build products
+barrINTer
 Barrister
-Barrister-new
+CompleteStill
+CalculateRotors
+instrumenting/
 *.o
 # backups
 *.bak
-# raw outputs over 1 MB (listed in README.md)
+# raw outputs over 1 MB (listed in work/README.md)
 work/gblock/t16.out
 work/selfcopy/hw6.out
 work/selfcopy/h25.out
@@ -17,3 +20,6 @@ work/pipeline/piq4i_far6.snap
 work/pipeline/a5_farW.out
 work/pi/R6.fin
 work/pi/R6.out
+__pycache__/
+.DS_Store
+*.tmp

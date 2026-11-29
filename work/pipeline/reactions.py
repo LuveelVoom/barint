@@ -14,7 +14,7 @@
 # object (e.g. mirror images for the pi). Keeps catalysts stable in the rule that recover for >= 10
 # gens (later damage is allowed and shows in the leftover). Writes out_prefix.rle (smallest catalyst per reaction; compact grid, split per 400) and .txt.
 import sys, os, math, hashlib, collections, multiprocessing as mp
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../../casim"))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../casim"))
 import casim as C
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from align import offset

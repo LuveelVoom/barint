@@ -1,5 +1,5 @@
 # usage: dedup.py barrister.out base.rle  -> groups results by (interacting catalyst cells, outcome)
-import sys, os, collections; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../../casim"))
+import sys, os, collections; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../casim"))
 import casim as C
 R="B36/S23"
 def S(q): return set(map(tuple,q.coords() if callable(q.coords) else q.coords))

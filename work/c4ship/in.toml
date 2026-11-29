@@ -1,0 +1,10 @@
+first-active-range = [0, 100]
+active-window-range = [0, 100]
+min-stable-interval = 20
+max-active-cells = 1
+rule = "B2cin3aceiy4cqr5k6eik78/S12-ck3cikqy4-knrtw5aknqr6ac7e8"
+stabilise-results = true
+pattern = '''
+x = 15, y = 13, rule = B2cin3aceiy4cqr5k6eik78/S12-ck3cikqy4-knrtw5aknqr6ac7e8History
+12B$12B$12B$12B$12B$10B$10B$10B$10B$10B4.A$10B2.2A$10B2.A.A$10B2.2A!
+'''

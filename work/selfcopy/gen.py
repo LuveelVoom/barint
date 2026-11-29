@@ -2,7 +2,7 @@
 # B2i3/S23-c: catalysts for 2bo$b3o$2o2bo2$4b2o$4b2o$4b2o (no filter: copies are found by copies.py).
 # Region (state B): cells within `margin` of the uncatalysed reaction (gens 0..envelope_gens),
 # minus cells within 2 of the gen-0 pattern (no catalyst touches it at the start).
-import sys, os; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../../casim"))
+import sys, os; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../casim"))
 import casim as C
 BODY="2bo$b3o$2o2bo2$4b2o$4b2o$4b2o!"
 if "--body" in sys.argv:
