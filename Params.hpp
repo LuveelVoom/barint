@@ -94,6 +94,7 @@ public:
   unsigned threads;
   unsigned splitDepth;
   unsigned maxTime;
+  bool dynamicSplit;
 
   bool debug;
   bool hasOracle;
@@ -190,6 +191,7 @@ SearchParams SearchParams::FromToml(toml::value &toml) {
   params.threads = toml::find_or(toml, "threads", 1);
   params.splitDepth = toml::find_or(toml, "split-depth", 10);
   params.maxTime = toml::find_or(toml, "max-time", 0);
+  params.dynamicSplit = toml::find_or(toml, "dynamic-split", true);
 
   std::string rle = toml::find<std::string>(toml, "pattern");
   LifeHistoryState pat = LifeHistoryState::ParseWHeader(rle);

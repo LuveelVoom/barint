@@ -14,6 +14,7 @@
 #include <pthread.h>
 #include <functional>
 #include <optional>
+#include <deque>
 #include <sstream>
 #include <climits>
 
@@ -831,6 +832,77 @@ struct Task {
   std::vector<Solution> sols;
   std::string out;
 };
+// Dynamic split: while some thread is idle and nothing is queued, a node about
+// to branch hands its second branch to the queue as a Node and runs the first
+// one itself. Afterwards it runs the second branch too unless a thief claimed it;
+// then a Marker records where the thief's output goes, so the joined output is in
+// single-threaded order. A top task is done when it and all its handed-off
+// branches are finished; only then is its output joined (Flatten).
+struct Node {
+  std::unique_ptr<SearchState> st;     // heap: an inline optional kept the full size after reset
+  std::unique_ptr<LifeStableState> sai;
+  Node *parent = nullptr;
+  long top = -1;                       // index into the top task list, for roots
+  std::atomic<int> claimed{0};
+  std::atomic<int> outstanding{1};     // own run + claimed handed-off branches
+  std::atomic<int> refs{2};            // queue + the handing node (or its Marker)
+  struct Marker { size_t textPos, solCount; Node *child; };
+  std::vector<Marker> markers;
+  std::string out;
+  std::vector<Solution> sols;
+};
+static thread_local Node *gCurNode = nullptr;
+static std::mutex gQueueMutex;
+static std::deque<Node *> gQueue;
+static void Release(Node *n) {
+  if (--n->refs == 0) delete n;
+}
+static void ReleaseTree(Node *n) {   // the Markers' references, after Flatten
+  for (auto &m : n->markers) { ReleaseTree(m.child); Release(m.child); }
+  n->markers.clear();
+}
+static std::atomic<int> gIdle{0}, gQueueLen{0};
+static std::atomic<long> gHandoffs{0}, gSteals{0};
+static bool gDynamicSplit = true;
+static void Flatten(const Node *n, std::string &out, std::vector<Solution> &sols) {
+  size_t pos = 0, si = 0;
+  for (auto &m : n->markers) {
+    out.append(n->out, pos, m.textPos - pos);
+    sols.insert(sols.end(), n->sols.begin() + si, n->sols.begin() + m.solCount);
+    pos = m.textPos; si = m.solCount;
+    Flatten(m.child, out, sols);
+  }
+  out.append(n->out, pos, std::string::npos);
+  sols.insert(sols.end(), n->sols.begin() + si, n->sols.end());
+}
+static void (*gTopFinished)(Node *) = nullptr;   // set by RunTasks
+static void FinishOne(Node *n) {
+  if (--n->outstanding != 0)
+    return;
+  if (n->parent) FinishOne(n->parent);
+  else gTopFinished(n);
+}
+static void RunNode(Node *n) {
+  std::ostringstream os;
+  std::ostream *savedOut = gOut;
+  Node *savedNode = gCurNode;
+  gOut = &os;
+  gCurNode = n;
+  std::vector<Solution> sols;
+  LifeStableState sai = *n->sai;
+  SearchState st = std::move(*n->st);
+  n->st.reset();
+  n->sai.reset();
+  st.allSolutions = &sols;
+  st.stableAtInteraction = &sai;
+  st.SearchStep();
+  n->out = os.str();
+  n->sols = std::move(sols);
+  gOut = savedOut;
+  gCurNode = savedNode;
+  FinishOne(n);
+}
+
 static bool gCollecting = false;
 static unsigned gSplitDepth = 10;
 static std::vector<Task> *gTasks = nullptr;
@@ -929,7 +1001,49 @@ void SearchState::SearchStep() {
     return; // INT port: active unknown nearby, no stable cell to branch on (prunes; crude)
   }
 
+  // Hand off the second branch if a thread is idle (see Node).
+  bool handoff = gDynamicSplit && gCurNode &&
+                 gQueueLen.load(std::memory_order_relaxed) < gIdle.load(std::memory_order_relaxed);
+  Node *given = nullptr;
+  if (handoff) {
+    SearchState second = *this;
+    second.weight = weight / 2;
+    second.depth = depth + 1;
+    second.stable.SetOn(valueCell);
+    second.stable.SynchroniseStateKnown(valueCell);
+    if (second.stable.PropagateStrip(valueCell.first).consistent) {
+      second.frontier.frontierCells = LifeState();
+      given = new Node;
+      given->st = std::make_unique<SearchState>(std::move(second));
+      given->sai = std::make_unique<LifeStableState>(*stableAtInteraction);
+      given->parent = gCurNode;
+      gCurNode->outstanding++;
+      std::lock_guard<std::mutex> lock(gQueueMutex);
+      gQueue.push_back(given);
+      gQueueLen++;
+      gHandoffs++;
+    }
+  }
+
   for (int v = 0; v < 2; v++) {
+    if (v == 1 && handoff) {
+      if (!given)
+        continue;   // second branch inconsistent
+      passed += weight / 2;
+      if (given->claimed.exchange(1) == 0) {   // nobody took it: run it here
+        gCurNode->outstanding--;
+        SearchState second = std::move(*given->st);
+        given->st.reset();
+        given->sai.reset();
+        Release(given);   // the thief that pops it releases the queue's reference
+        if (depth < 32) { gPath[depth] = '1'; gPath[depth + 1] = 0; }
+        second.SearchStep();
+      } else {
+        gSteals++;
+        gCurNode->markers.push_back({(size_t)gOut->tellp(), allSolutions->size(), given});   // keeps our reference
+      }
+      continue;
+    }
 
     SearchState newSearch = *this;
     newSearch.weight = weight / 2;
@@ -1392,29 +1506,63 @@ static std::vector<Solution> RunTasks(SearchParams &params, std::set<std::string
   }
   std::cerr << nrun << " tasks at depth " << params.splitDepth << " on " << threads << " thread" << (threads == 1 ? "" : "s") << std::endl;
 
+  // Workers take top tasks in order, and handed-off branches from the queue first.
+  static std::vector<Task> *sTasks; static std::atomic<bool> *sDone;
+  sTasks = &tasks; sDone = done.get();
+  gTopFinished = [](Node *n) {
+    if (gInterrupted) return;   // a branch may have stopped early: not done
+    Task &t = (*sTasks)[n->top];
+    t.out.clear(); t.sols.clear();
+    Flatten(n, t.out, t.sols);
+    ReleaseTree(n);
+    n->out.clear(); n->out.shrink_to_fit(); n->sols.clear(); n->sols.shrink_to_fit();
+    t.st.reset();
+    gTasksDone++;
+    sDone[n->top] = true;
+  };
+  std::vector<std::unique_ptr<Node>> tops(tasks.size());
   std::atomic<size_t> next{0};
+  std::atomic<int> busy{0};
   auto worker = [&]() {
     for (;;) {
       if (gInterrupted) return;
-      size_t i = next++;
-      if (i >= tasks.size()) return;
-      Task &t = tasks[i];
-      if (done[i].load()) continue;
-      std::ostringstream os;
-      gOut = &os;
-      std::vector<Solution> sols;
-      LifeStableState sai = t.sai;
-      SearchState st = *t.st;
-      st.allSolutions = &sols;
-      st.stableAtInteraction = &sai;
-      st.SearchStep();
-      gOut = &std::cout;
-      if (gInterrupted) return;   // unfinished: not marked done
-      t.sols = std::move(sols);
-      t.out = os.str();
-      t.st.reset();
-      gTasksDone++;
-      done[i] = true;
+      Node *n = nullptr;
+      {
+        std::lock_guard<std::mutex> lock(gQueueMutex);
+        while (!gQueue.empty() && !n) {
+          Node *q = gQueue.front();
+          gQueue.pop_front();
+          gQueueLen--;
+          if (q->claimed.exchange(1) == 0) n = q;
+          else Release(q);   // taken back by the node that handed it off
+        }
+        if (n) busy++;
+      }
+      if (!n) {
+        size_t i = next++;
+        if (i < tasks.size()) {
+          if (done[i].load()) continue;
+          tops[i] = std::make_unique<Node>();
+          n = tops[i].get();
+          n->top = i;
+          n->st = std::make_unique<SearchState>(*tasks[i].st);
+          n->refs = 1;
+          n->sai = std::make_unique<LifeStableState>(tasks[i].sai);
+          n->claimed = 1;
+          busy++;
+        } else {
+          next = tasks.size();
+          if (busy.load() == 0 && gQueueLen.load() == 0) return;
+          gIdle++;
+          std::this_thread::sleep_for(std::chrono::microseconds(20));
+          gIdle--;
+          continue;
+        }
+      }
+      bool isTop = n->top >= 0;
+      RunNode(n);
+      if (!isTop) Release(n);   // the queue's reference (the Marker keeps one)
+      busy--;
     }
   };
   // Same stack as the main thread (16 MB in the Makefile): the search recurses deeply.
@@ -1457,6 +1605,8 @@ static std::vector<Solution> RunTasks(SearchParams &params, std::set<std::string
   }
   for (auto &th : pool) pthread_join(th, nullptr);
   flushPrinted();
+  if (gHandoffs)
+    std::cerr << "dynamic split: " << gHandoffs.load() << " branches handed off, " << gSteals.load() << " taken by other threads" << std::endl;
   interrupted = gInterrupted;
   if (interrupted)
     WriteResume(resumePath, hash, tasks, done);
@@ -1572,6 +1722,7 @@ int main(int argc, char *argv[]) {
   if (cliMaxTime >= 0) params.maxTime = cliMaxTime;
   if (params.threads == 0) params.threads = std::max(1u, std::thread::hardware_concurrency());
   gSplitDepth = params.splitDepth;
+  gDynamicSplit = params.dynamicSplit;
   std::string base = input;
   if (base.size() > 5 && base.compare(base.size() - 5, 5, ".toml") == 0)
     base.resize(base.size() - 5);

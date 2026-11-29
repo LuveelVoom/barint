@@ -22,7 +22,8 @@ file names (`Barrister.cpp` etc.). The full parameter reference is upstream's, i
 | `distinct-results` | `true` | also write `<input>-distinct.rle` (below) |
 | `history-output` | `false` | also write `<input>-distinct-history.rle`: same tiles in `<rule>History`, starting active cells state 1, the rest state 3 |
 | `threads` | `1` | `0` = all cores |
-| `split-depth` | `10` | depth at which the tree is cut into tasks |
+| `split-depth` | `10` | depth at which the tree is cut into tasks (the unit of resume) |
+| `dynamic-split` | `true` | hand off branches to idle threads |
 | `max-time` | `0` (none) | seconds; then stops as on Ctrl-C |
 
 - Each completed result gets an `INT check:` line: stable in the rule, catalyst region restored.
@@ -32,12 +33,15 @@ Command line: `./barint search.toml [--threads n] [--split-depth n] [--max-time 
 - stderr gets a progress line every 10 s. The results file is rewritten at most every 10 s and at
   the end.
 - **Tasks and threads.** The tree is walked to `split-depth`; each node there is a task, run on
-  `threads` threads. Outputs are joined in task order, so stdout and all result files are the same
-  for any thread count. The speedup depends on how the work spreads over the tasks: often one
-  task holds most of it (`tests/intA.toml`: 77 s on 4 threads vs about 90 s on one).
+  `threads` threads. While a thread is idle, a busy one hands off the second branch of the node
+  it is about to split and takes it back if nobody started it (`dynamic-split`, default true).
+  Outputs are joined in search order, so stdout and all result files are the same for any thread
+  count. `tests/intA.toml` (M4 Pro): 1 thread 79 s, 4 threads 23.6 s, 10 threads 10.5 s,
+  14 threads 9.3 s; 30-160 MB.
 - **Ctrl-C / max-time** stop the run, write the results of the finished tasks and the distinct
   list, and save `<input>.resume`. `--resume` skips the finished tasks; the final output equals an
-  uninterrupted run. Unfinished tasks restart from their beginning. The resume file is
+  uninterrupted run. Unfinished tasks restart from their beginning, including the branches they
+  had handed off, so when one task holds most of the work (intA) resume saves little. The resume file is
   tied to the input file's text, `split-depth` and the build, and is deleted when a run finishes.
   Not with `report-oscillators` (always one thread, no resume) or metasearch (Ctrl-C keeps the
   finished rounds, no resume).

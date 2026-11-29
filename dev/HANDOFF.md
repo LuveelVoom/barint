@@ -6,6 +6,29 @@ names kept), `tests/` (was `tests-int/`), `work/`, binary `barint`. Dropped from
 in history): `barrister-int/` (first port), `LifeStableState.life.hpp.orig`, `.gitmodules`.
 The old folder in life-misc is still there (a stopped job from 10 Nov runs its binary).
 
+## 2026-11-28 (evening): dynamic split
+
+- `Node` / `RunNode` / `Flatten` in Barrister.cpp: a node about to branch, while
+  queued < idle threads, puts its second branch in a queue and runs the first; afterwards it
+  claims the second back (atomic flag) or, if a thief took it, records a Marker (text position,
+  solution count, child) so the joined output is in serial order. A top task is finished when
+  its own run and every stolen branch are (`outstanding` counter); then it is flattened and
+  the tree freed (`refs`: queue + handing node / Marker).
+- Measured on intA (single-threaded oracle output, identical at every count):
+  1 thread 78.9 s, 4: 23.6 s, 10: 10.5 s (10.7 s on a second run), 14: 9.3 s. A game was running
+  (~20% of a core). First version (hand off only when the queue is empty, 200 us idle sleep):
+  10 threads 27 s; queue up to the number of idle threads + 20 us sleep: 10.7 s.
+- Memory bug found and fixed on the way: Node held `std::optional<SearchState>` (inline, so full
+  size after reset) and nodes were kept to the end: 7.1 GB after 15 s on intA. Now heap pointers,
+  freed after use; intA 10 threads peak 132 MB.
+- intB, minimal, c4ship identical for 1/4/10 threads (tests/run.sh checks 1 vs 4).
+- Checked also: resume with 10 threads (intA, max-time 4 then --resume: identical output; the big
+  task restarts, 528 of 529 small ones skipped); metasearch (2 rounds, minimal) and
+  report-oscillators (minimal) give the old binary's stdout plus the Distinct section and the same
+  results file; Ctrl-C in metasearch writes the finished rounds; distinct with a blinker as
+  starting object: 7 symmetries (D8 with phase shifts), 83 -> 44, distinct_check 39 pairs, 0 wrong.
+- Not done: finer resume (would need saving the handed-off branches); default `threads` stays 1.
+
 ## 2026-11-28 (later): renamed barint; tasks, threads, resume, max-time, history output
 
 - Renamed barrINTer -> barint (folder, binary).
