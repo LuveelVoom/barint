@@ -57,6 +57,38 @@ Command line: `./barint search.toml [--threads n] [--split-depth n] [--max-time 
   stable cells that start OFF (state 4), only step 1 is done. Results whose completion failed
   are kept as they are.
 
+## Catlist generator (`tools/catgen.py`)
+
+Builds CatForce catlists for a rule from barint searches next to the rule's common active objects.
+
+```
+python3 tools/catgen.py OUTDIR --rule B3/S23-a5 [--object glider='bo$2bo$3o!' ...]
+```
+
+| Stage | Output in OUTDIR |
+|---|---|
+| census: `transcensus-int -l` (`life-misc/transcensus`; the fixed build for the rule if there is one) | `census.txt`, `census.rle` |
+| seeds: the `--seeds` most common precursors, the oscillators and spaceships they settle into, and `--object`s. Still lifes are dropped, and seeds that reach a common state within `--early` gens are merged | `seeds.json` |
+| regions: W×W windows (`--window`, default 8) beside the most rarely alive edge cells of each seed's envelope (envelope over one period, or over `--early` gens for transients), or across the lanes ahead of a spaceship | `regions.json` |
+| search: barint per window, `max-active-cells` up the `--ladder` (3,5,7,9) while each step finishes under `--step-time` s; `--jobs` runs at once | `search/*.json` |
+| merge: every catalyst re-simulated on the plane with its object (stable, touched, intact at `--verify-gens`), minimised to the fewest pieces, grouped into distinct reactions (object just before contact + catalyst's working end + result, up to the rule's symmetries); a reaction goes to the smallest catalyst that does it, and reactions that share a generation up to symmetry are merged | `catalysts.json` |
+| lists: catalysts ranked by distinct reactions (`--score weighted`: by the census share of the objects they act on), then by objects, then by size | `catlist-<tier>.in`, `catalysts.rle` |
+
+`--tiers large=1,medium=0.5,small=0.2` (default): `catlist-NAME.in` holds the top FRACTION of the
+ranking. Lines are `cat RLE MAXACT auto SYM locus RLE X Y`. MAXACT = longest disruption seen + 2, at least 5. SYM is
+the smallest CatForce symmetry character that covers every orientation of catalyst plus locus. For rules
+without all 8 symmetries, each stable orientation gets its own `.` line. `catalysts.rle` has one row per
+catalyst with example reactions (object state 1, catalyst state 3).
+
+Each stage is skipped when its output exists, so a stopped run continues where it was (finished
+windows are kept). Use `--redo STAGE` to rerun from that stage, and `--only STAGE` to stop after it.
+Re-ranking with new `--tiers`/`--score` only reruns `lists`.
+
+Not exhaustive: only the chosen windows are searched, a catalyst must fit in its window, and
+barint's 64×64 torus can bend reactions of large objects (merge drops anything that fails on the plane).
+Only still-life catalysts. B0 rules are rejected. transcensus rejects non-isotropic rules, so for
+those use `--no-census --object ...`.
+
 ## Limits
 
 Not exhaustive: unknown cells are only those inside the box marked in the input (state 2). Every
@@ -74,6 +106,9 @@ distinct-results merge by simulation and that 4 threads give the same output as 
 | `tests/minimal.toml` | B3/S23 | 17 | 13 |
 | `tests/c4ship.toml` | B2cin3aceiy4cqr5k6eik78/S12-ck3cikqy4-knrtw5aknqr6ac7e8 | 1627 | 818 |
 
+`bash tests/catgen_kat.sh` (about 5 s) runs catgen on B3/S23 with glider + pi seeds and compares the
+large catlist with `tests/catgen_life_kat.in`.
+
 `tests/intA.toml` (B2i3/S23-c, whole catalyst unknown) gives 6 completions in about 90 s.
 `tests/check.py <output>` re-simulates a run's completions with casim.
 
@@ -83,6 +118,7 @@ distinct-results merge by simulation and that 4 threads give the same output as 
 |---|---|
 | `tests/` | known-answer inputs and checkers |
 | `inputs/` | upstream's example inputs (B3/S23) |
+| `tools/` | `catgen.py` (above) |
 | `work/` | searches run with it and their post-processing, see [work/README.md](work/README.md) |
 | `upstream/` | local only (git-ignored): unmodified upstream clone, the oracle for B3/S23 behaviour |
 | `bitslicing/` | upstream's Life still-life circuits, unused here |

@@ -1,0 +1,31 @@
+# catgen large list: top 15 of 15 catalysts (100%), rule B3/S23, ranked by reactions
+# 1 (row y=0): 7 cells, score 2, 2 reaction(s) on glider; longest disruption 1 gens; 0 larger variant(s) merged; glider: eater; glider: transformer -> 5 cells
+cat 2o$o$b3o$3bo! 5 auto * locus 2o$o$b3o$3bo! 0 0
+# 2 (row y=40): 6 cells, score 1, 1 reaction(s) on glider; longest disruption 0 gens; 0 larger variant(s) merged; glider: transformer -> 5 cells
+cat 2o$o$bo$2o! 5 auto * locus 2o$o! 0 0
+# 3 (row y=80): 6 cells, score 1, 1 reaction(s) on glider; longest disruption 0 gens; 0 larger variant(s) merged; glider: transformer -> 5 cells
+cat 2o$o$2bo$b2o! 5 auto * locus 2o$o! 0 0
+# 4 (row y=120): 15 cells, score 1, 1 reaction(s) on glider; longest disruption 2 gens; 0 larger variant(s) merged; glider: eater
+cat 2o$o$2bo2bo$b5o2$3bo$2bobo$3b2o! 5 auto * locus bo2bo$5o2$2bo$bo$2bo! 1 2
+# 5 (row y=160): 17 cells, score 1, 1 reaction(s) on glider; longest disruption 1 gens; 0 larger variant(s) merged; glider: eater
+cat 2o2b2o$o2bo2bo$bobob2o$2obo$3bo$3b2o! 5 auto * locus 2o2b2o$3bo2bo$3bob2o$3bo! 0 0
+# 6 (row y=200): 17 cells, score 1, 1 reaction(s) on glider; longest disruption 0 gens; 0 larger variant(s) merged; glider: transformer -> 5 cells
+cat 4b2o$2obo2bo$ob2obobo$4bobo$4bo$5bo$4b2o! 5 auto * locus 2b2o$bo2bo$2obobo$2bobo$2bo2$2bo! 2 0
+# 7 (row y=240): 19 cells, score 1, 1 reaction(s) on glider; longest disruption 1 gens; 0 larger variant(s) merged; glider: eater
+cat 2ob2o$2obo$3bo$2obob2o$2obo2bo$4b2o! 5 auto * locus 2bo$2bob2o$obo2bo$3b2o! 1 2
+# 8 (row y=280): 19 cells, score 1, 1 reaction(s) on glider; longest disruption 0 gens; 0 larger variant(s) merged; glider: transformer -> 5 cells
+cat 3bo$b3o$o$2ob3obo$bobo2b2o$bo2bo$2b2o! 5 auto * locus 2bo$b2o2$ob3obo$obo$o2bo$b2o! 1 0
+# 9 (row y=320): 20 cells, score 1, 1 reaction(s) on glider; longest disruption 0 gens; 0 larger variant(s) merged; glider: transformer -> 5 cells
+cat 2o$2o2$4obo$o3b2o$b2o$3b2obo$3bob2o! 5 auto * locus bo$2o2$4obo$o$b2o! 0 0
+# 10 (row y=360): 21 cells, score 1, 1 reaction(s) on glider; longest disruption 4 gens; 0 larger variant(s) merged; glider: eater
+cat 2o$o$2bob2o$b2ob2o2$b2ob2o$obobo2bo$bo4b2o! 6 auto + locus 2bob2o$b2ob2o2$b2ob2o$obobo$bo! 0 2
+# 11 (row y=400): 22 cells, score 1, 1 reaction(s) on glider; longest disruption 1 gens; 0 larger variant(s) merged; glider: eater
+cat 2o$o2b2o$bobo$2obo$3bob2o$3o2bo$o4bobo$6b2o! 5 auto * locus 3bo$3bob2o$b2o2bo$o4bobo! 0 3
+# 12 (row y=440): 22 cells, score 1, 1 reaction(s) on glider; longest disruption 3 gens; 0 larger variant(s) merged; glider: eater
+cat 2o4b2o$o2b2o2bo$2b2ob2o2$2b2ob2o$o2bob2o$2o! 5 auto * locus 2o4bo$o2b2o$2b2ob2o2$2b2ob2o$3bob2o! 0 0
+# 13 (row y=480): 23 cells, score 1, 1 reaction(s) on glider; longest disruption 0 gens; 0 larger variant(s) merged; glider: transformer -> 5 cells
+cat ob2ob2o$2obobo$3bobo$3bo2b2o$4bobo$3b2o2bo$5bobo$5b2o! 5 auto * locus 2b2ob2o$2obobo$3bobo$3bo2$3bo! 0 0
+# 14 (row y=520): 25 cells, score 1, 1 reaction(s) on glider; longest disruption 4 gens; 0 larger variant(s) merged; glider: eater
+cat obo2b2o$2obo2bo$3b3o$2o$ob4o$6bo$b2o2b2o$b2o! 6 auto * locus 5b2o$3bo2bo$3b3o$2o$ob4o2$b2o$b2o! 0 0
+# 15 (row y=560): 26 cells, score 1, 1 reaction(s) on glider; longest disruption 3 gens; 0 larger variant(s) merged; glider: eater
+cat obo2b2o$2obo2bo$3b2o$2o$ob5o$6bo$b2obo$b2ob2o! 5 auto * locus 5b2o$3bo2bo$3b2o$2o$ob5o2$b2obo$b2obo! 0 0

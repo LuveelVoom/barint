@@ -6,6 +6,35 @@ names kept), `tests/` (was `tests-int/`), `work/`, binary `barint`. Dropped from
 in history): `barrister-int/` (first port), `LifeStableState.life.hpp.orig`, `.gitmodules`.
 The old folder in life-misc is still there (a stopped job from 10 Nov runs its binary).
 
+## 2026-12-02: catlist generator `tools/catgen.py`
+
+- From the cloud-session prototype in `work.tar.gz` (`work/catgen/`: pick2.py, run2.py, merge7.py; rule
+  B2n3-cy4ce5y/S23-q4y5e6ei, 6 hand-picked seeds). Merge logic ported unchanged (minimise, reaction key,
+  tail-swap, orbit pass), generalised to the rule's own symmetry group. New: seeds from a transcensus census
+  plus the oscillators/ships the census seeds settle into ("ash"), seed merging by shared early generations,
+  spaceship lanes from the ship's own displacement (prototype hard-coded the glider), barint runs with
+  `pattern-center` and `max-time` (capped steps keep their results), results read from `-distinct.rle`, tiers.
+- Checks: merge on the prototype's own raw results (m_res*.json) = gen_v7.in exactly (126 raw, 117 verified,
+  23 reactions, same 14 catalysts, same max-active and locus). Stepper = casim on 200 random patterns x
+  B3/S23, the q4y rule, B3/S23-a5, a non-isotropic MAP (Life + N-only S1). B0 refused. MAP path writes one
+  `.` line per orientation. CatForce reads the Life lists (R-pentomino, 1 catalyst: every small-list line
+  used in solutions).
+- Tile coordinates (measured): tile cell = input cell - pattern-center + 32 (mod 64), tiles 70 apart.
+- barint keeps results whose completion failed (`Completion Failed: Inconsistent`) in its result
+  files; their catalysts are not still lifes. merge lets them run 60 gens and keeps them if they settle
+  (the prototype did the same); all are re-verified anyway.
+- Prototype rule, 50k soups + glider: 77 catalysts / 169 reactions in 52 s. Of the 9 still lifes in the user's
+  r78 lists it has 5 (prototype 4). It lacks 3 prototype catalysts, which came from the prototype's hand-picked
+  seeds (p13seed, p15plus, ...); pass them with `--object`.
+- Ladder timings: m7 at most 0.8 s and m9 at most 1.9 s per window on these rules, so the default ladder is 3,5,7,9.
+- Fixed during testing: census precursors that eventually die were dropped as "dies" (9 of the top 21 in a5);
+  now they are transients (only patterns dead within 2 gens are dropped). `--redo` lost the first run's
+  options; OUTDIR/config.json now keeps every option and fills in the ones not given again.
+- B3/S23-a5 run (work/catgen/a5, 200k soups, glider + Tship): 162 windows, 249 raw, 208 verified,
+  88 reactions, 62 catalysts (large 62 / medium 31 / small 13), about 2 min. All 88 reactions re-checked in casim.
+- Not done: oscillating catalysts (barint finds still lifes only); ranking that penalises size (Life ranks
+  some 14-17-cell composites high on reaction count); seeds of the next census tier when a list looks thin.
+
 ## 2026-11-28 (evening): dynamic split
 
 - `Node` / `RunNode` / `Flatten` in Barrister.cpp: a node about to branch, while
