@@ -72,17 +72,27 @@ python3 tools/catgen.py OUTDIR --rule B3/S23-a5 [--object glider='bo$2bo$3o!' ..
 | regions: W×W windows (`--window`, default 8) beside the most rarely alive edge cells of each seed's envelope (envelope over one period, or over `--early` gens for transients), or across the lanes ahead of a spaceship | `regions.json` |
 | search: barint per window, `max-active-cells` up the `--ladder` (3,5,7,9) while each step finishes under `--step-time` s; `--jobs` runs at once | `search/*.json` |
 | merge: every catalyst re-simulated on the plane with its object (stable, touched, intact at `--verify-gens`), minimised to the fewest pieces, grouped into distinct reactions (object just before contact + catalyst's working end + result, up to the rule's symmetries); a reaction goes to the smallest catalyst that does it, and reactions that share a generation up to symmetry are merged | `catalysts.json` |
-| lists: catalysts ranked by distinct reactions (`--score weighted`: by the census share of the objects they act on), then by objects, then by size | `catlist-<tier>.in`, `catalysts.rle` |
+| score: the catlist run through CatForce on every seed, one catalyst at a time (`--catforce`); each solution re-verified on the plane; distinct contact sites (seed, first-contact gen, object cells next to the catalyst) per catalyst | `catforce.json` |
+| lists: catalysts ranked by `--score`: `catforce` (contact sites, default), `reactions` (distinct barint reactions), or either weighted by the census share of the seed | `catlist-<tier>.in`, `catalysts.rle` |
 
-`--tiers large=1,medium=0.5,small=0.2` (default): `catlist-NAME.in` holds the top FRACTION of the
-ranking. Lines are `cat RLE MAXACT auto SYM locus RLE X Y`. MAXACT = longest disruption seen + 2, at least 5. SYM is
+Tiers: `--tier NAME:SPEC` (repeatable) writes `catlist-NAME.in`. SPEC is a comma list of `top=F` (top fraction
+of the ranking), `min-score=N`, `max-cells=N`, `max-act=N`, `effect=eater+unchanged+transformer` (catalysts
+with such a reaction) and `cover` (greedy pick: each next catalyst handles the most contact sites not yet
+handled). Default: `large:top=1`, `medium:top=0.5`, `small:top=0.2,min-score=2`. Each catalyst gets a
+`# score N` line, then `cat RLE MAXACT auto SYM locus RLE X Y`.
 the smallest CatForce symmetry character that covers every orientation of catalyst plus locus. For rules
-without all 8 symmetries, each stable orientation gets its own `.` line. `catalysts.rle` has one row per
-catalyst with example reactions (object state 1, catalyst state 3).
+without all 8 symmetries, each stable orientation gets its own `.` line. `catalysts.rle` has every catalyst,
+one row each with all its distinct reactions (object state 1, catalyst state 3). Its comments give each
+catalyst's details and, for each reaction, the object, the first contact generation and the outcome.
+
+Options are saved in `OUTDIR/config.json`; later runs reuse every option not given again. `--exclude RLE` drops any seed that reaches that object (the census ash included). By default windows keep
+clear of the seed's whole envelope; `--clear-gens N --window-inset D` keeps clear only of its first N gens and
+moves windows D cells inwards, which reaches catalysts that act early and close (B3/S23-a5: 84 catalysts
+instead of 19, mostly different ones).
 
 Each stage is skipped when its output exists, so a stopped run continues where it was (finished
 windows are kept). Use `--redo STAGE` to rerun from that stage, and `--only STAGE` to stop after it.
-Re-ranking with new `--tiers`/`--score` only reruns `lists`.
+Re-ranking with new `--tier`/`--score` only reruns `lists`.
 
 Not exhaustive: only the chosen windows are searched, a catalyst must fit in its window, and
 barint's 64×64 torus can bend reactions of large objects (merge drops anything that fails on the plane).

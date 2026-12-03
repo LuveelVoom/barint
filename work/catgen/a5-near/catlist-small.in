@@ -1,0 +1,35 @@
+# catgen small list: 17 of 84 catalysts (top=0.2,min-score=2.0), rule B3/S23-a5, score = catforce
+# score 33
+cat 2o$o4b2o$b3o2bo$3b2o! 5 auto * locus 2o$o$b3o2bo$3b2o! 0 0
+# score 33
+cat obo$2obo$3bo$2ob2o$bo2bo$3o$b3o$bo! 5 auto * locus 2o2$2obo$bo2bo$3o$b3o$bo! 0 1
+# score 25
+cat 2o$o2bo$b2obo$4obo$2bobobo$6bo$6b2o! 5 auto * locus 4bo$4obo$2bobobo$6bo$6b2o! 0 2
+# score 25
+cat obo$5o$2b2o$3bo$bo$b2o! 5 auto * locus obo$5o! 0 0
+# score 24
+cat 2o$o$b3o$3bo! 6 auto * locus 2o$o$b3o$3bo! 0 0
+# score 23
+cat 2o$o$b3ob2o$3bobo$5bo$5b2o! 5 auto * locus 2o$o$b3ob2o$3bobo$5bo$5b2o! 0 0
+# score 23
+cat 2o2bo$o2bobo$b2o2bo$5ob2o$2bobobo$6bo$6b2o! 5 auto * locus 3bobo$5bo$5obo$2bobobo$6bo$6b2o! 0 1
+# score 23
+cat 2o$o2bo$2b2o$b4o$3bo$3b2o! 5 auto * locus 2o$o2bo$2b2o$b4o$3bo$3b2o! 0 0
+# score 21
+cat 5bo$2o2bobo$o2bobo$b3o$4bo$3b2o! 5 auto * locus bobo$obo$o$bo$2o! 3 1
+# score 20
+cat 2o$o$b3ob2o$4b2o$3b2obo$3bobo$4bo! 5 auto * locus 2o$o$b3ob2o$4b2o$3b2obo$3bobo$4bo! 0 0
+# score 18
+cat 2o$o2bo$b2obo$4obo$2bobo! 5 auto * locus 2o$o2bo$b2obo$4obo$2bobo! 0 0
+# score 18
+cat 2o$o2b2o$b2obo$2bo$obo$2o! 5 auto * locus 2o$o2b2o$b2obo! 0 0
+# score 18
+cat 2b2o$3o2bo$b2ob2o$bob4o$2bobo! 5 auto * locus 2bo$bo2bo$2ob2o$ob4o$bobo! 1 0
+# score 17
+cat bobo$ob2o$ob3o$bobo$2bobo$3bo! 5 auto * locus obo$b2o$2b2o2$3bo! 1 0
+# score 15
+cat 2o$obob2o$2bobo2bo$2bo3b2o$obo$2o! 5 auto * locus 2bo$2bo$obo$2o! 0 2
+# score 15
+cat o$3o$3bo$3o$bo$b2o! 5 auto * locus o$3o$3bo$3o$bo$b2o! 0 0
+# score 15
+cat 2o$o$b3o$3bo2$bo$obo$bo! 5 auto * locus 3bo2$bo$obo$bo! 0 3

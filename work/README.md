@@ -17,7 +17,7 @@ Searches run with barint and its earlier versions (`barrister-int`, the first po
 | `obj4/` | B3/S23-a5 catalysts for `2bo$bobo$2ob2o$2bo`. |
 | `gblock/` | B3/S23-q4i glider + block: catalysts that restore the block, kept ≥ 3 cells from everything on before generation 8 (`t8`) or 16 (`t16`) and from the glider's lane (`gen.py`, `check.py`). |
 | `selfcopy/` | B2i3/S23-c: catalysts for the head `2bo$b3o$2o2bo` that stay intact ≥ 30 generations (`headcats.py`), and reactions that leave an isolated copy of the start pattern (`copies.py`). Summaries in `*_cats.txt`, `copies_now.txt`, `hw6_noneaters.txt`. |
-| `catgen/` | `tools/catgen.py` runs: `a5/` = B3/S23-a5, 200k-soup census, top 12 precursors + glider + Tship (`a5.log`; `a5-run1.log` is an earlier run that still dropped dying precursors). |
+| `catgen/` | `tools/catgen.py` runs: `a5/` = B3/S23-a5, 200k-soup census, top 12 precursors + glider + Tship (`a5.log`; `a5-run1.log` is an earlier run that still dropped dying precursors). | `a5-noships/`: same without glider/Tship seeds (`--exclude`); `a5-near/`: also `--clear-gens 2 --window-inset 3`. |
 
 Scripts (all need casim, found relative to this folder):
 - `pipeline/genlone.py name rule rle x0 x1 y0 y1 [maxact]`: writes a search TOML whose region is a box

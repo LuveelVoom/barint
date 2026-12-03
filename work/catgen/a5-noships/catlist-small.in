@@ -1,0 +1,9 @@
+# catgen small list: 4 of 19 catalysts (top=0.2,min-score=2.0), rule B3/S23-a5, score = catforce
+# score 24
+cat 2o$o$b3o$3bo! 5 auto * locus 2o$o$b3o$3bo! 0 0
+# score 24
+cat 2o$o4b2o$b3o2bo$3b2o! 5 auto * locus o2bo$2o! 3 2
+# score 15
+cat 2o$o2bo$b2obo$2bo2bo$bo2b2o$b2obo$4bo$4b2o! 7 auto * locus bo$obo$o2bo$2b2o! 2 1
+# score 11
+cat obo$3o2b2o$2bobobo$4bo$3b2o! 5 auto * locus obo$2bo$b2o! 2 2

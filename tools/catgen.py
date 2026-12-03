@@ -272,6 +272,7 @@ def stage_seeds(a, out):
             name, r = 'obj%d' % (len(cand) + 1), name
         cand.append(dict(name=name, rle=r, count=0, source='user'))
     seeds = []; orbits = []; skipped = []
+    excl = set().union(*[early_orbit(parse(r), a.early) for r in a.exclude]) if a.exclude else set()
     ncensus = 0
     for c in cand:
         if c['source'] == 'census' and ncensus >= a.seeds:
@@ -283,6 +284,8 @@ def stage_seeds(a, out):
         if c['kind'] in ('dies', 'still'):
             skipped.append('%s %s (%s)' % (c['name'], c['rle'], c['kind'])); continue
         ob = early_orbit(S, a.early)
+        if ob & excl:
+            skipped.append('%s %s (excluded)' % (c['name'], c['rle'])); continue
         dup = next((s for s, o in zip(seeds, orbits) if o & ob), None)
         if dup is not None:
             dup['count'] += c['count']; dup.setdefault('merged', []).append(c['rle'])
@@ -307,6 +310,8 @@ def stage_seeds(a, out):
                                   ash_of=s['name'], **info)
         for c in sorted(ash.values(), key=lambda c: -c['count']):
             ob = early_orbit(parse(c['rle']), a.early)
+            if ob & excl:
+                skipped.append('%s %s (ash of %s; excluded)' % (c['name'], c['rle'], c['ash_of'])); continue
             dup = next((s for s, o in zip(seeds, orbits) if o & ob), None)
             if dup is not None:
                 if dup['source'] != 'census':
@@ -366,10 +371,12 @@ def stage_regions(a, out):
                 nb = sum((c[0] + i, c[1] + j) in E for i in (-1, 0, 1) for j in (-1, 0, 1)) - 1
                 return (cnt[c] / len(hist) + 0.05 * nb, c)
             edge.sort(key=score)
-            forbid = dil(E, 1)
+            # cells the object reaches before a catalyst may sit there: by default the whole envelope
+            forbid = dil(E, 1) if a.clear_gens is None else dil(set().union(*hist[:a.clear_gens + 1]), 1)
             for c in edge:
                 dx, dy = c[0] - cx, c[1] - cy; L = math.hypot(dx, dy) or 1
-                wx = round(c[0] + dx / L * (W / 2 + 1.5) - W / 2); wy = round(c[1] + dy / L * (W / 2 + 1.5) - W / 2)
+                off = W / 2 + 1.5 - a.window_inset
+                wx = round(c[0] + dx / L * off - W / 2); wy = round(c[1] + dy / L * off - W / 2)
                 if any(abs(wx - u) < a.spacing and abs(wy - v) < a.spacing for u, v in wins):
                     continue
                 reg = {(wx + i, wy + j) for i in range(W) for j in range(W)} - forbid
@@ -380,7 +387,9 @@ def stage_regions(a, out):
                     break
         out_w = []
         for wx, wy in wins:
-            reg = {(wx + i, wy + j) for i in range(W) for j in range(W)} - forbid - dil(S, 2)
+            reg = {(wx + i, wy + j) for i in range(W) for j in range(W)} - forbid
+            if s['kind'] == 'ship' or a.clear_gens is None:
+                reg -= dil(S, 2)
             allc = reg | S
             bw = max(x for x, y in allc) - min(x for x, y in allc) + 1
             bh = max(y for x, y in allc) - min(y for x, y in allc) + 1
@@ -675,73 +684,206 @@ def sym_char(cells, locus):
     return '*'
 
 
-def stage_lists(a, out):
-    data = jload(os.path.join(out, 'catalysts.json'))
-    seeds = {s['name']: s for s in jload(os.path.join(out, 'seeds.json'))}
-    cats = data['catalysts']
-    iso = len(SYMS) == 8
-
-    def score(e):
-        if a.score == 'weighted':
-            return sum(seeds[r['seed']]['weight'] for r in e['reacts'])
-        return len(e['reacts'])
-    rank = sorted(cats, key=lambda e: (-score(e), -len({r['seed'] for r in e['reacts']}), len(e['cells']), e['cells']))
-    lines = []; com = []; sheet = {}; oy = 0
-    for i, e in enumerate(rank):
-        key = {tuple(c) for c in e['cells']}; loc = {tuple(c) for c in e['locus']} or key
-        lx0 = min(x for x, y in loc); ly0 = min(y for x, y in loc)
-        ma = max(e['maxact'] + 2, a.min_maxact)
+def cat_lines(a, e):
+    """CatForce cat line(s) for a merged catalyst, and its max-active value."""
+    key = {tuple(c) for c in e['cells']}; loc = {tuple(c) for c in e['locus']} or key
+    lx0 = min(x for x, y in loc); ly0 = min(y for x, y in loc)
+    ma = max(e['maxact'] + 2, a.min_maxact)
+    if len(SYMS) == 8:
         locus = '%s %d %d' % (rle_body({(x - lx0, y - ly0) for x, y in loc}), lx0, ly0)
+        return ['cat %s %d auto %s locus %s' % (rle_body(key), ma, sym_char(key, loc), locus)], ma
+    ims = []    # rule lacks some symmetries: each orientation the rule distinguishes on its own line
+    for f in ALL8:
+        k = norm({f(x, y) for x, y in key})
+        if k in [m[0] for m in ims] or step(set(k)) != set(k):
+            continue
+        kx = min(f(x, y)[0] for x, y in key); ky = min(f(x, y)[1] for x, y in key)
+        ims.append((k, {(f(x, y)[0] - kx, f(x, y)[1] - ky) for x, y in loc}))
+    return ['cat %s %d auto . locus %s %d %d' % (rle_body(k), ma, rle_body(norm(L)), min(x for x, y in L),
+            min(y for x, y in L)) for k, L in ims], ma
+
+
+def contact_site(seed, C, t):
+    """What the catalyst handles: the seed, the first-contact gen and the object cells within 2 of the catalyst
+    just before contact (seed coordinates, so symmetric sides of the object count separately)."""
+    near = dil(C, 2)
+    return (seed, t['first'], tuple(sorted((t['pre'] - C) & near)))
+
+
+_W = {}
+
+
+def _verify(job):
+    rule, seed_d, gens, lines_of, rows = job
+    if _W.get('rule') != rule:
+        set_rule(rule); _W.clear(); _W['rule'] = rule
+    key = seed_d['name']
+    if key not in _W:
+        _W[key] = Seed(seed_d, gens + 1)
+    sd = _W[key]; out = []
+    for li, rle, x, y in rows:
+        C = parse(rle, x, y)
+        if C & sd.S:
+            continue
+        t = test(sd, C, gens)
+        if t:
+            out.append((lines_of[li], t['first'], t['eff'], t['mmax'], contact_site(seed_d['name'], C, t)))
+    return seed_d['name'], out
+
+
+def stage_score(a, out):
+    """Run the merged catalysts through CatForce on every seed (one catalyst at a time), re-verify each
+    solution on the plane, and record the distinct contact sites per catalyst."""
+    p = os.path.join(out, 'catforce.json')
+    if os.path.exists(p):
+        return
+    cats = jload(os.path.join(out, 'catalysts.json'))['catalysts']
+    seeds = jload(os.path.join(out, 'seeds.json'))
+    regs = jload(os.path.join(out, 'regions.json'))
+    allines = []; owner = []
+    for i, e in enumerate(cats):
+        ls, _ = cat_lines(a, e)
+        allines += ls; owner += [i] * len(ls)
+    d = os.path.join(out, 'catforce'); os.makedirs(d, exist_ok=True)
+    t0 = time.time(); jobs = []
+    for s in seeds:
+        S = parse(s['rle'])
+        span = regs.get(s['name'], {}).get('first_active', [0, a.early])[1]
+        hist = envelope(S, span); E = set().union(*hist)
+        x0 = min(x for x, y in E) - a.cf_margin; y0 = min(y for x, y in E) - a.cf_margin
+        w = max(x for x, y in E) + a.cf_margin - x0 + 1; h = max(y for x, y in E) + a.cf_margin - y0 + 1
+        base = os.path.join(d, s['name'])
+        with open(base + '.in', 'w') as f:
+            f.write('rule %s\nmax-gen %d\nlast-gen %d\nnum-catalyst 1\nstable-interval %d\nsearch-area %d %d %d %d\n'
+                    'torus-edge drop\nkeep-duplicates yes\npat %s 0 0\noutput %s.rle\n' % (a.rule, a.verify_gens, span, a.min_stable,
+                                                                       x0, y0, w, h, s['rle'], base))
+            f.write('\n'.join(allines) + '\n')
+        r = subprocess.run([a.catforce, base + '.in'], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        if r.returncode or not os.path.exists(base + '.cfdata'):
+            sys.exit('CatForce failed on %s:\n%s' % (base + '.in', r.stdout[-1500:]))
+        rows = []
+        for l in open(base + '.cfdata'):
+            if l.startswith('#') or not l.strip():
+                continue
+            c = l.rstrip('\n').split('\t')
+            m = re.search(r'as (\S+) top-left \((-?\d+),(-?\d+)\)', c[-1])
+            li = [int(v) for v in c[3].split(',') if v.strip()]
+            if m and len(li) == 1:
+                rows.append((li[0], m.group(1), int(m.group(2)), int(m.group(3))))
+        for k in range(0, len(rows), 200):
+            jobs.append((a.rule, s, a.verify_gens, owner, rows[k:k + 200]))
+        log('score: CatForce on %-8s %5d solutions (%.0f s)' % (s['name'], len(rows), time.time() - t0))
+    from multiprocessing import Pool
+    found = [dict() for _ in cats]
+    with Pool(a.jobs) as pool:
+        for name, res in pool.imap_unordered(_verify, jobs):
+            for ci, first, eff, mmax, site in res:
+                k = json.dumps(site)
+                if k not in found[ci]:
+                    found[ci][k] = dict(seed=name, first=first, eff=eff, mmax=mmax, site=k)
+    nsol = sum(len(f) for f in found)
+    log('score: %d distinct verified contact sites over %d catalysts (%.0f s)' % (nsol, len(cats), time.time() - t0))
+    jsave(p, [list(f.values()) for f in found])
+    if not a.keep_runs:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+TIER_KEYS = {'top': float, 'min-score': float, 'max-cells': int, 'max-act': int, 'effect': str, 'cover': None}
+
+
+def parse_tier(t):
+    name, _, spec = t.partition(':')
+    if not name or not spec:
+        sys.exit('--tier NAME:top=F[,min-score=N][,max-cells=N][,max-act=N][,effect=eater+unchanged+transformer][,cover]')
+    d = {}
+    for kv in spec.split(','):
+        k, _, v = kv.partition('=')
+        if k not in TIER_KEYS:
+            sys.exit('--tier %s: unknown key %s (%s)' % (name, k, ', '.join(TIER_KEYS)))
+        d[k] = True if TIER_KEYS[k] is None else TIER_KEYS[k](v)
+    d.setdefault('top', 1.0)
+    return name, d
+
+
+EFF = lambda s: 'eater' if s == 'eater' else 'unchanged' if s == 'object unchanged' else 'transformer'
+
+
+def stage_lists(a, out):
+    cats = jload(os.path.join(out, 'catalysts.json'))['catalysts']
+    seeds = {s['name']: s for s in jload(os.path.join(out, 'seeds.json'))}
+    cfp = os.path.join(out, 'catforce.json')
+    cf = jload(cfp) if os.path.exists(cfp) else None
+    if a.score.startswith('catforce') and cf is None:
+        sys.exit('--score %s needs the score stage (catforce.json)' % a.score)
+    for i, e in enumerate(cats):
+        e['cf'] = cf[i] if cf else []
+        # reactions used for score, effects and coverage
+        e['uses'] = e['cf'] if a.score.startswith('catforce') else e['reacts']
+        e['sites'] = ({r['site'] for r in e['cf']} if cf else
+                      {(r['seed'], r['first'], r['eff']) for r in e['reacts']})
+        if a.score in ('weighted', 'catforce-weighted'):
+            e['score'] = sum(seeds[r['seed']]['weight'] for r in e['uses'])
+        else:
+            e['score'] = len(e['uses'])
+        e['lines'], e['ma'] = cat_lines(a, e)
+    fmt = (lambda v: '%.4f' % v) if 'weighted' in a.score else (lambda v: str(v))
+    rank = sorted(cats, key=lambda e: (-e['score'], -len({r['seed'] for r in e['uses']}), len(e['cells']), e['cells']))
+    n = len(rank)
+    written = []
+    for name, t in a.tier:
+        k = n if t['top'] >= 1 else max(1, math.ceil(t['top'] * n)) if n else 0
+        pool = [e for e in rank if e['score'] >= t.get('min-score', -1)
+                and len(e['cells']) <= t.get('max-cells', 10 ** 9) and e['ma'] <= t.get('max-act', 10 ** 9)
+                and (('effect' not in t) or any(EFF(r['eff']) in t['effect'].split('+') for r in e['uses']))]
+        if t.get('cover'):
+            # greedy: each pick adds the most contact sites not yet handled (ties: ranking order)
+            chosen = []; got = set(); left = list(pool)
+            while left and len(chosen) < k:
+                best = max(left, key=lambda e: (len(e['sites'] - got), -rank.index(e)))
+                if not best['sites'] - got:
+                    break
+                chosen.append(best); got |= best['sites']; left.remove(best)
+        else:
+            chosen = pool[:k]
+        f = os.path.join(out, 'catlist-%s.in' % name)
+        with open(f, 'w') as fh:
+            fh.write('# catgen %s list: %d of %d catalysts (%s), rule %s, score = %s\n'
+                     % (name, len(chosen), n, ','.join('%s=%s' % kv for kv in t.items()), a.rule, a.score))
+            for e in chosen:
+                fh.write('# score %s\n' % fmt(e['score']))
+                fh.write('\n'.join(e['lines']) + '\n')
+        written.append('%s %d' % (os.path.basename(f), len(chosen)))
+    com = []; sheet = {}; oy = 0
+    for i, e in enumerate(rank):
+        key = {tuple(c) for c in e['cells']}
         objs = sorted({r['seed'] for r in e['reacts']})
-        effs = sorted({'%s: %s' % (r['seed'], r['eff']) for r in e['reacts']})
-        info = '%d cells, score %s, %d reaction(s) on %s; longest disruption %d gens; %d larger variant(s) merged; %s' % (
-            len(key), ('%.4f' % score(e)) if a.score == 'weighted' else score(e), len(e['reacts']), ','.join(objs),
-            e['maxact'], e['variants'], '; '.join(effs))
-        if iso:
-            lines.append(['cat %s %d auto %s locus %s' % (rle_body(key), ma, sym_char(key, loc), locus)])
-        else:   # rule lacks some symmetries: list each orientation the rule distinguishes separately
-            ims = []
-            for f in ALL8:
-                k = norm({f(x, y) for x, y in key})
-                if k in [m[0] for m in ims]:
-                    continue
-                if step(set(k)) != set(k):
-                    continue
-                kx = min(f(x, y)[0] for x, y in key); ky = min(f(x, y)[1] for x, y in key)
-                L = {(f(x, y)[0] - kx, f(x, y)[1] - ky) for x, y in loc}
-                ims.append((k, L))
-            lines.append(['cat %s %d auto . locus %s %d %d' % (rle_body(k), ma, rle_body(norm(L)), min(x for x, y in L),
-                          min(y for x, y in L)) for k, L in ims])
-        com.append('#C %d (row y=%d): %s' % (i + 1, oy, info))
-        for j, r in enumerate(e['reacts'][:a.sheet_examples]):
+        cfo = sorted({r['seed'] for r in e['cf']})
+        com.append('#C %d (row y=%d): %d cells, score %s; barint: %d reaction(s) on %s; CatForce: %d contact site(s) '
+                   'on %s; max-active %d; %d larger variant(s) merged' % (
+                       i + 1, oy, len(key), fmt(e['score']), len(e['reacts']), ','.join(objs), len(e['cf']),
+                       ','.join(cfo) or '-', e['ma'], e['variants']))
+        reacts = e['reacts'][:a.sheet_examples] if a.sheet_examples else e['reacts']
+        for j, r in enumerate(reacts):
+            com.append('#C   %d.%d (x=%d): %s, first contact gen %d, %s' % (i + 1, j + 1, j * a.sheet_gap, r['seed'],
+                       r['first'], r['eff']))
             Cs = {tuple(c) for c in r['cat']}; full = parse(seeds[r['seed']]['rle']) | Cs
             x0 = min(x for x, y in full); y0 = min(y for x, y in full)
             for c in full:
                 sheet[(c[0] - x0 + j * a.sheet_gap, c[1] - y0 + oy)] = 'C' if c in Cs else 'A'
         oy += a.sheet_gap
-    n = len(rank)
-    written = []
-    for name, frac in a.tiers:
-        k = n if frac >= 1 else max(1, math.ceil(frac * n)) if n else 0
-        f = os.path.join(out, 'catlist-%s.in' % name)
-        with open(f, 'w') as fh:
-            fh.write('# catgen %s list: top %d of %d catalysts (%s), rule %s, ranked by %s\n'
-                     % (name, k, n, ('%g%%' % (frac * 100)), a.rule, a.score))
-            for i in range(k):
-                fh.write(com[i].replace('#C', '#', 1) + '\n')
-                fh.write('\n'.join(lines[i]) + '\n')
-        written.append('%s %d' % (os.path.basename(f), k))
     if sheet:
         with open(os.path.join(out, 'catalysts.rle'), 'w') as fh:
-            fh.write('#C catgen, rule %s: one row per catalyst (ranked as in the catlists), up to %d distinct reactions '
-                     'per row; object state 1, catalyst state 3, %d apart.\n' % (a.rule, a.sheet_examples, a.sheet_gap))
+            fh.write('#C catgen, rule %s: all %d catalysts, one row per catalyst (ranked as in the catlists), %s found by '
+                     'barint; object state 1, catalyst state 3, %d apart.\n'
+                     % (a.rule, n, 'up to %d reactions per row' % a.sheet_examples if a.sheet_examples
+                        else 'every distinct reaction', a.sheet_gap))
             fh.write('\n'.join(com) + '\n' + history_rle(sheet, history_rule(a.rule)) + '\n')
-    log('lists: %d catalysts -> %s%s' % (n, ', '.join(written), '' if iso else
+    log('lists: %d catalysts, score %s -> %s%s' % (n, a.score, ', '.join(written), '' if len(SYMS) == 8 else
         ' (rule not isotropic: orientations listed separately)'))
 
 
 # ------------------------------------------------------------------ main
-STAGES = ['census', 'seeds', 'regions', 'search', 'merge', 'lists']
+STAGES = ['census', 'seeds', 'regions', 'search', 'merge', 'score', 'lists']
 
 
 def main():
@@ -757,6 +899,8 @@ def main():
     g.add_argument('--seeds', type=int, default=12, help='census precursors to use, most common first [12]')
     g.add_argument('--no-census', action='store_true', help='only --object seeds')
     g.add_argument('--no-ash', action='store_true', help='don\'t add the oscillators/spaceships the census seeds settle into')
+    g.add_argument('--exclude', action='append', default=[], metavar='RLE',
+                   help='drop any seed (census, ash or --object) that reaches this object within --early gens (repeatable)')
     g.add_argument('--object', action='append', default=[], metavar='NAME=RLE', help='extra seed object (repeatable)')
     g.add_argument('--object-weight', type=float, default=0.1, help='weight of --object seeds for --score weighted [0.1]')
     g.add_argument('--period-gens', type=int, default=300, help='gens to look for a seed\'s period [300]')
@@ -765,6 +909,11 @@ def main():
     g.add_argument('--max-windows', type=int, default=14, help='windows per oscillator/transient seed [14]')
     g.add_argument('--spacing', type=int, default=4, help='min distance between window corners [4]')
     g.add_argument('--min-region', type=int, default=20, help='min unknown cells in a window [20]')
+    g.add_argument('--clear-gens', type=int, default=None,
+                   help='oscillators/transients: keep only cells within 1 of the object\'s first N gens out of the windows '
+                        '(default: the whole envelope, as the prototype)')
+    g.add_argument('--window-inset', type=float, default=0,
+                   help='move windows this many cells in towards the object [0]')
     g.add_argument('--early', type=int, default=30, help='transients: gens of the envelope and first-active range [30]')
     g.add_argument('--ship-gens', type=int, default=40, help='spaceships: first-active range [40]')
     g.add_argument('--ship-distance', type=float, default=8, help='spaceships: window centre distance ahead [8]')
@@ -781,12 +930,19 @@ def main():
     g = ap.add_argument_group('merge and lists')
     g.add_argument('--verify-gens', type=int, default=300, help='catalyst must be intact at this gen [300]')
     g.add_argument('--orbit-gens', type=int, default=150, help='gens compared by the orbit pass [150]')
-    g.add_argument('--tiers', default='large=1,medium=0.5,small=0.2',
-                   help='NAME=FRACTION,...: catlist-NAME.in holds the top FRACTION of the ranking [large=1,medium=0.5,small=0.2]')
-    g.add_argument('--score', choices=['reactions', 'weighted'], default='reactions',
-                   help='rank by distinct reactions, or by the census weight of the seeds they act on [reactions]')
+    g.add_argument('--tier', action='append', default=[], metavar='NAME:SPEC',
+                   help='catlist-NAME.in; SPEC = top=F (top fraction of the ranking), min-score=N, max-cells=N, max-act=N, '
+                        'effect=eater+unchanged+transformer (has such a reaction), cover (greedy: each pick handles the most '
+                        'contact sites not yet handled). Repeatable; replaces the default tiers '
+                        '[large:top=1  medium:top=0.5  small:top=0.2,min-score=2]')
+    g.add_argument('--catforce', default=os.path.join(TOOLS, 'catforce', 'ntCatForce-plus', 'CatForce', 'CatForce'))
+    g.add_argument('--cf-margin', type=int, default=8, help='score: CatForce search area = seed envelope + this [8]')
+    g.add_argument('--score', choices=['catforce', 'catforce-weighted', 'reactions', 'weighted'], default='catforce',
+                   help='catforce: distinct contact sites CatForce finds for the catalyst over all seeds (verified on the '
+                        'plane); reactions: distinct reactions barint found; *-weighted: each counted by the census share '
+                        'of its seed [catforce]')
     g.add_argument('--min-maxact', type=int, default=5, help='CatForce max-active = max(longest disruption + 2, this) [5]')
-    g.add_argument('--sheet-examples', type=int, default=6)
+    g.add_argument('--sheet-examples', type=int, default=0, help='reactions per catalyst in catalysts.rle (0 = all) [0]')
     g.add_argument('--sheet-gap', type=int, default=40)
     g.add_argument('--verbose', action='store_true')
     a = ap.parse_args()
@@ -795,13 +951,16 @@ def main():
     os.makedirs(out, exist_ok=True)
     cfgp = os.path.join(out, 'config.json')
     # options not given on this command line come from OUTDIR/config.json (the earlier runs)
-    dflt = vars(ap.parse_args([out]))
+    for act in ap._actions:          # which options were typed on this command line
+        if act.dest != 'outdir':
+            act.default = argparse.SUPPRESS
+    given = set(vars(ap.parse_args()))
     if os.path.exists(cfgp):
         cfg = jload(cfgp).get('options', {})
         if a.rule and cfg.get('rule') and a.rule != cfg['rule']:
             sys.exit('%s was made for rule %s' % (out, cfg['rule']))
         for k, v in cfg.items():
-            if k in dflt and k not in ('outdir', 'redo', 'only') and getattr(a, k) == dflt[k]:
+            if hasattr(a, k) and k not in ('outdir', 'redo', 'only') and k not in given:
                 setattr(a, k, v)
     if not a.rule:
         sys.exit('--rule is required for a new OUTDIR')
@@ -811,7 +970,7 @@ def main():
     a.caps = [int(x) for x in a.caps.split(',')]
     if len(a.caps) < len(a.ladder):
         a.caps += [a.caps[-1]] * (len(a.ladder) - len(a.caps))
-    a.tiers = [(t.split('=')[0], float(t.split('=')[1])) for t in a.tiers.split(',')]
+    a.tier = [parse_tier(t) for t in (a.tier or ['large:top=1', 'medium:top=0.5', 'small:top=0.2,min-score=2'])]
     if a.no_census and not a.object:
         sys.exit('--no-census needs at least one --object')
     if len(SYMS) < 8:
@@ -819,7 +978,7 @@ def main():
             % (len(SYMS), ', '.join(n for n, f in zip(ALL8_NAMES, ALL8) if f in SYMS)))
 
     outputs = {'census': ['census.txt', 'census.rle'], 'seeds': ['seeds.json'], 'regions': ['regions.json'],
-               'search': ['search'], 'merge': ['catalysts.json'], 'lists': []}
+               'search': ['search'], 'merge': ['catalysts.json'], 'score': ['catforce.json'], 'lists': []}
     if a.redo:
         for st in STAGES[STAGES.index(a.redo):]:
             for f in outputs[st]:
@@ -830,7 +989,7 @@ def main():
                     os.remove(pth)
     last = STAGES.index(a.only) if a.only else len(STAGES) - 1
     fns = dict(census=stage_census, seeds=stage_seeds, regions=stage_regions, search=stage_search,
-               merge=stage_merge, lists=stage_lists)
+               merge=stage_merge, score=stage_score, lists=stage_lists)
     for st in STAGES[:last + 1]:
         if st == 'census' and a.no_census:
             continue

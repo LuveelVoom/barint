@@ -1,0 +1,169 @@
+# catgen large list: 84 of 84 catalysts (top=1.0), rule B3/S23-a5, score = catforce
+# score 33
+cat 2o$o4b2o$b3o2bo$3b2o! 5 auto * locus 2o$o$b3o2bo$3b2o! 0 0
+# score 33
+cat obo$2obo$3bo$2ob2o$bo2bo$3o$b3o$bo! 5 auto * locus 2o2$2obo$bo2bo$3o$b3o$bo! 0 1
+# score 25
+cat 2o$o2bo$b2obo$4obo$2bobobo$6bo$6b2o! 5 auto * locus 4bo$4obo$2bobobo$6bo$6b2o! 0 2
+# score 25
+cat obo$5o$2b2o$3bo$bo$b2o! 5 auto * locus obo$5o! 0 0
+# score 24
+cat 2o$o$b3o$3bo! 6 auto * locus 2o$o$b3o$3bo! 0 0
+# score 23
+cat 2o$o$b3ob2o$3bobo$5bo$5b2o! 5 auto * locus 2o$o$b3ob2o$3bobo$5bo$5b2o! 0 0
+# score 23
+cat 2o2bo$o2bobo$b2o2bo$5ob2o$2bobobo$6bo$6b2o! 5 auto * locus 3bobo$5bo$5obo$2bobobo$6bo$6b2o! 0 1
+# score 23
+cat 2o$o2bo$2b2o$b4o$3bo$3b2o! 5 auto * locus 2o$o2bo$2b2o$b4o$3bo$3b2o! 0 0
+# score 21
+cat 5bo$2o2bobo$o2bobo$b3o$4bo$3b2o! 5 auto * locus bobo$obo$o$bo$2o! 3 1
+# score 20
+cat 2o$o$b3ob2o$4b2o$3b2obo$3bobo$4bo! 5 auto * locus 2o$o$b3ob2o$4b2o$3b2obo$3bobo$4bo! 0 0
+# score 18
+cat 2o$o2bo$b2obo$4obo$2bobo! 5 auto * locus 2o$o2bo$b2obo$4obo$2bobo! 0 0
+# score 18
+cat 2o$o2b2o$b2obo$2bo$obo$2o! 5 auto * locus 2o$o2b2o$b2obo! 0 0
+# score 18
+cat 2b2o$3o2bo$b2ob2o$bob4o$2bobo! 5 auto * locus 2bo$bo2bo$2ob2o$ob4o$bobo! 1 0
+# score 17
+cat bobo$ob2o$ob3o$bobo$2bobo$3bo! 5 auto * locus obo$b2o$2b2o2$3bo! 1 0
+# score 15
+cat 2o$obob2o$2bobo2bo$2bo3b2o$obo$2o! 5 auto * locus 2bo$2bo$obo$2o! 0 2
+# score 15
+cat o$3o$3bo$3o$bo$b2o! 5 auto * locus o$3o$3bo$3o$bo$b2o! 0 0
+# score 15
+cat 2o$o$b3o$3bo2$bo$obo$bo! 5 auto * locus 3bo2$bo$obo$bo! 0 3
+# score 15
+cat 3bo$o2b3o$5o$4bo$2bo$2b2o! 5 auto * locus 3bo$o! 0 0
+# score 14
+cat o2bo$4o2$2o$o$2bo$b2o! 5 auto * locus o2bo$4o2$2o$o$2bo$b2o! 0 0
+# score 14
+cat 2o$o$2bo$b2o2$b4o$bo2bo! 5 auto * locus 2o$o$2bo$b2o2$b4o$bo2bo! 0 0
+# score 14
+cat 2o$o$bo$2o$4bo$5o$bo$b2o! 5 auto * locus 2o$o$bo$2o$4bo$5o$bo$b2o! 0 0
+# score 14
+cat ob2o$2o2bo$3bo$2ob2o$o2bo$bobo$2bo! 5 auto * locus 3bo2$ob2o$2bo$obo$bo! 1 1
+# score 13
+cat obobobo$3ob3o$2bobo! 5 auto + locus obobobo$3ob3o$2bobo! 0 0
+# score 13
+cat obo$3o2b2o$2bobobo$4bo$3b2o! 7 auto * locus o$2o$2bobo$4bo$3b2o! 0 0
+# score 13
+cat 2o$o$bo$2o$o$2bo$b2o! 5 auto * locus bo2$bo$2o$o$2bo$b2o! 0 0
+# score 13
+cat 2o$o$2bo$b2o$bo$3bo$2b2o! 5 auto * locus bo$2o$o$2bo$b2o! 1 2
+# score 12
+cat 2bo$3o$obobobo$4b3o$4bo! 5 auto * locus o2$2bobo! 2 0
+# score 12
+cat o2bo$4o2$2b4o$2bo2bo! 5 auto * locus o$4o2$2b3o$2bo! 0 0
+# score 12
+cat 2o$o$2bo$ob3o$2o3bo$b3obo$2ob2o! 5 auto * locus 2o$o$2bo$ob3o$2o$bo$2o! 0 0
+# score 11
+cat obobobo$3ob3o$2bobo$3bo! 5 auto + locus obobobo$3ob3o$2bobo$3bo! 0 0
+# score 11
+cat ob2o$3o$2b4o$5bo$4b3o$4bobo$5bo! 5 auto * locus ob2o$3o$2b4o$5bo$4b3o$4bobo$5bo! 0 0
+# score 10
+cat 2o$o$bo$2bo$obo$2o! 5 auto * locus 2o$o$bo$2bo$obo! 0 0
+# score 10
+cat ob2o$2obo2$3o$o2bob2o$3b2obo! 5 auto * locus obo$2obo! 3 4
+# score 10
+cat 2o$o2b2o$b2obo! 5 auto * locus 2o$o2b2o$b2obo! 0 0
+# score 10
+cat ob2o$3obo$2b2o! 5 auto * locus ob2o$3obo$2b2o! 0 0
+# score 9
+cat obobobo$3ob2obo$2bobobo! 5 auto * locus obobo$ob2obo$obobo! 2 0
+# score 9
+cat 2o$o$bo$2o! 5 auto * locus 2o! 0 3
+# score 9
+cat 2o$o$2bo$b2o! 5 auto * locus 2o$o$2bo$b2o! 0 0
+# score 8
+cat b2o$obo$5o$2b2o$3bo$bo$b2o! 5 auto * locus b2o$obo$5o! 0 0
+# score 7
+cat o$3o$3bo$3o$bo$2o! 5 auto * locus o$2o2$o! 0 0
+# score 6
+cat bo$obo$bo! 5 auto . locus bo$obo$bo! 0 0
+# score 6
+cat 2o$o$b3o$2bo$bobo$2bo! 9 auto * locus 2o$o$bo$o! 2 2
+# score 6
+cat 2bo$3o2bo$obobobo$2bo2bo$b2o! 5 auto * locus 3bo$2bobo$3bo$o! 2 1
+# score 6
+cat 2o$o2bo$b3o2$b3o$2bo$b2o! 5 auto * locus bo$2o2$bo! 2 1
+# score 6
+cat bo$obobo2bo$obob4o$b2o2b2o$3bo2bo$3b2o! 5 auto * locus o$bobo! 1 0
+# score 5
+cat 2o$obo$bobo$2bo! 33 auto + locus 2o$obo$bobo$2bo! 0 0
+# score 5
+cat 2o$o3b2o$2bo2bo$b3o$bobobo$4bobo$5bo! 5 auto * locus o$o$2bo$b3o$bobobo$4bo$5bo! 0 0
+# score 5
+cat 2o$o2b2o$b2obo$3b4o$3b2obo$2b2o$3b3o$2b2obo! 5 auto * locus 2o$3b2o$2bobo$3b4o$6bo! 0 0
+# score 5
+cat 2bo$3o$obobobo$4b2obo$4bobo! 5 auto * locus o2$2bobo! 2 0
+# score 5
+cat 2o$o2bo$b2obo$4obo$2bobo$2b2o! 5 auto * locus o2$4o$2bobo$2b2o! 0 1
+# score 5
+cat bobo$ob2o$ob4o$bobobo$2bobo$3bo! 5 auto * locus o$o$3o$2bo$bo! 3 0
+# score 5
+cat 2o2b2o$o2bobo$bobo$2ob2o$3bo$3bobo$4b2o! 6 auto * locus 2o2b2o$o2bobo$bobo$2ob2o$3bo$3bobo$4b2o! 0 0
+# score 5
+cat obobobo$4ob2o$2b2ob3o$2bob2o! 5 auto * locus obobo$2ob2o$2ob3o$ob2o! 2 0
+# score 4
+cat 2o$o2b2o$2b2o$obobo$2o2bo$4b2o! 5 auto * locus 2o$3b2o$2b2o$4bo$4bo! 0 0
+# score 4
+cat obo$2obo$b2o$ob2o$bobo$2bo! 5 auto * locus o$2obo$b2o$ob2o$bobo$2bo! 0 0
+# score 4
+cat ob2ob2o$2obobo$5bo$3o2bobo$o2bob3o$2bo2bo$3b2o! 6 auto * locus o$2o2$3o$o2bo$2bo2bo$3b2o! 0 0
+# score 4
+cat 2bo$3o$b3o$bo! 5 auto * locus o$o$bo! 2 0
+# score 3
+cat 2o$obo$bo! 5 auto * locus obo$bo! 0 1
+# score 3
+cat bo$obo$bobo$2bo! 5 auto * locus obo$bo! 1 2
+# score 3
+cat 2o$o2bo$b3o2$b3o$bo2bo$2b2o! 5 auto * locus 2bo$3o2$3o$o2bo$b2o! 1 1
+# score 3
+cat 2o$obobo$2b3o$o2bo$2o3bo$4b2o! 5 auto * locus 2o$obobo$2b3o$3bo$5bo$5bo! 0 0
+# score 3
+cat 2o$o2bo$b2obo$4obo$o2b2o! 5 auto * locus 2o$o2bo$b2obo$4obo$o2b2o! 0 0
+# score 3
+cat ob2o$3o$bobo$b2o$2b4o$b2obo$bob2o! 5 auto * locus o2$o2$2bo! 3 0
+# score 3
+cat obo$2obo$b2o2b2o$ob2obo$3o2bobo$2b2o2b2o! 5 auto * locus o$bo$3b2o$bobo$3bobo! 2 0
+# score 2
+cat 2o$o2b2o$b2o2bo$4b2o! 5 auto * locus 2o$o2b2o$b2o2bo$4b2o! 0 0
+# score 2
+cat o2bo$4o2$4o$o2bo! 5 auto * locus 3bo$b3o2$4o$o2bo! 0 0
+# score 2
+cat obo$2obo$b2o$ob2o$bobo! 9 auto * locus obo$2obo! 0 0
+# score 2
+cat 2o$o2b2o$bobobo$2bo2bo$3b2o! 5 auto * locus 2o$o2b2o$bobobo$2bo2bo$3b2o! 0 0
+# score 2
+cat 2o$o$2bobo$b3obo$bob2o! 5 auto * locus o$o$2bo$b3o$bob2o! 0 0
+# score 2
+cat 2o$o2bo$b3o2$b3o$2bo$2b2o! 6 auto * locus 2o$3bo$2b2o2$3bo! 0 0
+# score 2
+cat 2o$obo$2bo$obobobo$2o2b3o$4bo! 5 auto * locus 2o$obo$2bo! 0 0
+# score 2
+cat 2o$obo$bobo$3o$b2obo$bob2o! 5 auto * locus 2o$obo$bobo$3o$b2obo$bob2o! 0 0
+# score 2
+cat bobo$ob2o$o$b3o$4bo$b2obo$bobo! 5 auto * locus obo$o$b3o$4bo$b2obo$bobo! 0 1
+# score 2
+cat 2o$o$2bob2o$b4o$bobobo$5bo$5b2o! 5 auto * locus o$o$2bo$b4o$bobobo$5bo$5bo! 0 0
+# score 2
+cat o2bo$6o$6bo$2b3obo$bo2b2o$b2o! 5 auto * locus 2b3o$5bo$b3obo$o2b2o$2o! 1 1
+# score 2
+cat 2o2b2o$obo2bo$2b2o$o$6o$5bo$4o$o2b2o! 5 auto * locus 2o$o2$o$2o2$2o! 0 0
+# score 2
+cat 2o$o2bob2o$b3obo$3o2bobo$2bobob2o$3bob2o$4bob2o! 6 auto * locus ob2o$2bo$4bo$4bo! 3 1
+# score 2
+cat ob2o$3obo$bobo$b2o! 5 auto * locus ob2o$3obo$bobo$b2o! 0 0
+# score 1
+cat 2o$obo$b2o! 5 auto | locus 2o$obo$b2o! 0 0
+# score 1
+cat bo$obo$o2bo$b3o$2b3o$2bo! 5 auto * locus o$bo$2bo! 1 0
+# score 1
+cat bo3bo$obobobo$3ob3o$2bobo! 5 auto + locus bo3bo$obobobo! 0 0
+# score 1
+cat bo3bo$obobobo$3ob2obo$2bobobo! 5 auto * locus bo3bo$obobobo! 0 0
+# score 1
+cat o2bo2bo$7o2$7o$o2bo2bo! 5 auto + locus o! 3 4
+# score 0
+cat bo$obo$o2bo$bobo$2bo! 5 auto * locus bo$obo$o2bo$bobo$2bo! 0 0

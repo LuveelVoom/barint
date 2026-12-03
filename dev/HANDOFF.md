@@ -32,6 +32,22 @@ The old folder in life-misc is still there (a stopped job from 10 Nov runs its b
   options; OUTDIR/config.json now keeps every option and fills in the ones not given again.
 - B3/S23-a5 run (work/catgen/a5, 200k soups, glider + Tship): 162 windows, 249 raw, 208 verified,
   88 reactions, 62 catalysts (large 62 / medium 31 / small 13), about 2 min. All 88 reactions re-checked in casim.
+- User's a5 catalyst `2b2o$2bo$3bo$2b2o$5o$obo!` (13 cells) was never in barint's raw output. CatForce
+  (1 catalyst, every seed, 0.3 s) finds it on 11 of 15 seeds, 175 verified placements, but only 14 lie
+  inside a searched window: most sit 0-1 cells from the 30-gen envelope, which the regions excluded. Even
+  inside a window barint completes the smallest still life that works (here often the snake). Added
+  `--clear-gens`, `--window-inset`, `--exclude`. a5 without the glider/Tship seeds: default geometry 19 catalysts / 40
+  reactions (144 windows, ~1 min), `--clear-gens 2 --window-inset 3` 84 / 129 (107 windows, 76 s), only 6
+  catalysts in common; the user's catalyst is in neither.
+- Built after discussion: `score` stage (CatForce per seed, one catalyst, all lines; solutions re-verified,
+  counted as distinct contact sites; default `--score catforce`), `--tier` with top / min-score / max-cells /
+  max-act / effect / cover. Rejected by the user: enumerating the rule's small still lifes as extra
+  candidates (catgen is meant for non-transparent catalysts found in real reactions).
+- CatForce scoring favours big composites (more working parts and placements): use max-cells in a tier.
+  Sites are in seed coordinates, so symmetric sides of an object count separately. CatForce runs with `keep-duplicates yes`: its duplicate removal keeps whichever equivalent solution a thread
+  finds first, which changed the site counts between runs (KAT 20 vs 21); now 3 runs identical.
+  a5-near: 769 sites over 84 catalysts in 3 s (same before and after the fix); 1 catalyst gets 0 sites (CatForce doesn't reproduce its barint reaction; not looked into).
+- Old OUTDIR configs keep `score: reactions`; pass `--score catforce` once.
 - Not done: oscillating catalysts (barint finds still lifes only); ranking that penalises size (Life ranks
   some 14-17-cell composites high on reaction count); seeds of the next census tier when a list looks thin.
 

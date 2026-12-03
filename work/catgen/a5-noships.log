@@ -1,0 +1,175 @@
+seed c1       o2bo$bobo$b3o!               transient count 7906    {'settles': 32}
+seed c2       3bo$bobo$ob2o!               transient count 5264    {'settles': 28}
+seed c3       2bo$bo$o2b2o$o$b2o!          transient count 5072    {'dies': 36}
+seed c4       o2bo$o2bo$b3o!               transient count 2748    {}
+seed c5       b2o$o2bo$o2bo$2b2o!          transient count 2448    {'dies': 52}
+seed c6       2b3o$4bo2$2o$bobo!           transient count 1554    {'settles': 83}
+seed c7       b2o$o2bo$bobo$b2o$4bo$5bo!   transient count 1017    {'settles': 40}
+seed c8       b2o$o2bo$b2o$3b2o!           transient count 885     {'dies': 133}
+seed c9       ob3o$2o!                     transient count 853     {'dies': 123}
+seed c10      3o$o3bo$bobo$2bo!            transient count 832     {}
+seed c11      3o$o2bo$2bo$2bo!             transient count 732     {'dies': 48}
+seed c12      o$o2bo$4o!                   transient count 705     {'dies': 28}
+seed a1       o$o$o!                       osc       count 23718   {'period': 2}
+  skipped a2 2o$obo$o! (ash of c7; excluded)
+regions c1       transient span  30 windows 13
+regions c2       transient span  30 windows 11
+regions c3       transient span  30 windows 8
+regions c4       transient span  30 windows 14
+regions c5       transient span  30 windows 10
+regions c6       transient span  30 windows 12
+regions c7       transient span  30 windows 14
+regions c8       transient span  30 windows 14
+regions c9       transient span  30 windows 10
+regions c10      transient span  30 windows 11
+regions c11      transient span  30 windows 12
+regions c12      transient span  30 windows 10
+regions a1       osc       span   4 windows 5
+search: 144 windows, 10 at a time, ladder [3, 5, 7, 9], caps [20, 40, 60, 120] s, next step if under 5 s
+[1/144 0s] c1#1 m3 0.0s done +0; m5 0.0s done +0; m7 0.0s done +0; m9 0.0s done +0 | 0 catalysts
+[2/144 2s] c1#2 m3 0.2s done +0; m5 0.2s done +0; m7 0.2s done +0; m9 1.0s done +0 | 0 catalysts
+[3/144 2s] c1#5 m3 0.2s done +0; m5 0.2s done +0; m7 0.4s done +0; m9 1.4s done +0 | 0 catalysts
+[4/144 2s] c1#10 m3 0.2s done +0; m5 0.2s done +2; m7 0.4s done +2; m9 1.4s done +0 | 4 catalysts
+[5/144 3s] c1#3 m3 0.2s done +0; m5 0.2s done +0; m7 0.4s done +0; m9 1.6s done +0 | 0 catalysts
+[6/144 3s] c1#9 m3 0.2s done +0; m5 0.2s done +2; m7 0.4s done +0; m9 1.7s done +0 | 2 catalysts
+[7/144 3s] c1#4 m3 0.2s done +0; m5 0.2s done +0; m7 0.4s done +0; m9 1.9s done +0 | 0 catalysts
+[8/144 3s] c1#6 m3 0.2s done +2; m5 0.2s done +0; m7 0.4s done +0; m9 1.9s done +0 | 2 catalysts
+[9/144 3s] c1#7 m3 0.2s done +3; m5 0.2s done +0; m7 0.6s done +0; m9 1.9s done +0 | 3 catalysts
+[10/144 3s] c1#12 m3 0.2s done +0; m5 0.2s done +0; m7 0.2s done +0; m9 0.2s done +0 | 0 catalysts
+[11/144 3s] c2#6 m3 0.0s done +0; m5 0.0s done +0; m7 0.0s done +0; m9 0.0s done +0 | 0 catalysts
+[12/144 3s] c1#0 m3 0.2s done +4; m5 0.2s done +2; m7 0.6s done +0; m9 2.3s done +0 | 6 catalysts
+[13/144 3s] c1#8 m3 0.2s done +0; m5 0.2s done +0; m7 0.6s done +2; m9 2.3s done +0 | 2 catalysts
+[14/144 4s] c1#11 m3 0.2s done +0; m5 0.2s done +0; m7 0.4s done +0; m9 1.2s done +0 | 0 catalysts
+[15/144 4s] c2#7 m3 0.2s done +0; m5 0.2s done +0; m7 0.2s done +0; m9 0.6s done +0 | 0 catalysts
+[16/144 5s] c2#10 m3 0.2s done +0; m5 0.2s done +0; m7 0.2s done +0; m9 0.2s done +0 | 0 catalysts
+[17/144 5s] c2#8 m3 0.2s done +0; m5 0.2s done +0; m7 0.4s done +0; m9 0.8s done +0 | 0 catalysts
+[18/144 5s] c2#9 m3 0.2s done +0; m5 0.2s done +0; m7 0.4s done +0; m9 0.8s done +0 | 0 catalysts
+[19/144 5s] c2#3 m3 0.2s done +0; m5 0.2s done +0; m7 0.4s done +0; m9 1.7s done +0 | 0 catalysts
+[20/144 5s] c2#1 m3 0.2s done +0; m5 0.2s done +0; m7 0.4s done +0; m9 1.9s done +0 | 0 catalysts
+[21/144 5s] c2#0 m3 0.2s done +0; m5 0.2s done +0; m7 0.6s done +0; m9 2.1s done +0 | 0 catalysts
+[22/144 6s] c2#2 m3 0.2s done +0; m5 0.2s done +0; m7 0.6s done +0; m9 2.1s done +0 | 0 catalysts
+[23/144 6s] c2#4 m3 0.2s done +0; m5 0.2s done +0; m7 0.6s done +0; m9 2.3s done +0 | 0 catalysts
+[24/144 6s] c2#5 m3 0.2s done +0; m5 0.2s done +0; m7 0.6s done +0; m9 2.3s done +0 | 0 catalysts
+[25/144 7s] c3#6 m3 0.2s done +0; m5 0.2s done +0; m7 0.2s done +0; m9 0.6s done +0 | 0 catalysts
+[26/144 7s] c3#5 m3 0.2s done +0; m5 0.2s done +0; m7 0.2s done +0; m9 1.2s done +0 | 0 catalysts
+[27/144 7s] c4#1 m3 0.0s done +0; m5 0.2s done +0; m7 0.2s done +0; m9 0.4s done +0 | 0 catalysts
+[28/144 7s] c3#2 m3 0.2s done +0; m5 0.2s done +0; m7 0.4s done +0; m9 1.2s done +0 | 0 catalysts
+[29/144 7s] c3#3 m3 0.2s done +0; m5 0.2s done +0; m7 0.2s done +0; m9 1.4s done +0 | 0 catalysts
+[30/144 7s] c3#0 m3 0.2s done +0; m5 0.2s done +2; m7 0.4s done +0; m9 1.9s done +0 | 2 catalysts
+[31/144 8s] c3#1 m3 0.2s done +0; m5 0.2s done +0; m7 0.6s done +0; m9 2.3s done +0 | 0 catalysts
+[32/144 8s] c3#4 m3 0.2s done +0; m5 0.2s done +0; m7 0.4s done +0; m9 2.1s done +0 | 0 catalysts
+[33/144 8s] c3#7 m3 0.2s done +0; m5 0.2s done +0; m7 0.4s done +0; m9 1.9s done +0 | 0 catalysts
+[34/144 8s] c4#0 m3 0.2s done +0; m5 0.2s done +0; m7 0.4s done +0; m9 1.5s done +0 | 0 catalysts
+[35/144 9s] c4#7 m3 0.2s done +0; m5 0.2s done +0; m7 0.4s done +0; m9 1.2s done +0 | 0 catalysts
+[36/144 10s] c4#3 m3 0.2s done +0; m5 0.2s done +0; m7 0.4s done +0; m9 1.7s done +0 | 0 catalysts
+[37/144 10s] c4#10 m3 0.2s done +0; m5 0.2s done +0; m7 0.2s done +0; m9 0.8s done +0 | 0 catalysts
+[38/144 10s] c4#8 m3 0.2s done +0; m5 0.2s done +0; m7 0.2s done +0; m9 1.2s done +0 | 0 catalysts
+[39/144 10s] c4#4 m3 0.2s done +0; m5 0.2s done +0; m7 0.6s done +0; m9 1.9s done +0 | 0 catalysts
+[40/144 10s] c4#6 m3 0.2s done +0; m5 0.2s done +0; m7 0.6s done +0; m9 1.9s done +0 | 0 catalysts
+[41/144 10s] c4#2 m3 0.2s done +3; m5 0.2s done +2; m7 0.6s done +0; m9 2.3s done +0 | 5 catalysts
+[42/144 10s] c4#11 m3 0.2s done +0; m5 0.2s done +0; m7 0.2s done +0; m9 1.2s done +0 | 0 catalysts
+[43/144 10s] c4#5 m3 0.2s done +0; m5 0.2s done +0; m7 0.6s done +0; m9 2.3s done +0 | 0 catalysts
+[44/144 11s] c4#9 m3 0.2s done +0; m5 0.2s done +0; m7 0.4s done +0; m9 1.9s done +0 | 0 catalysts
+[45/144 11s] c5#1 m3 0.2s done +0; m5 0.2s done +0; m7 0.2s done +0; m9 0.6s done +0 | 0 catalysts
+[46/144 12s] c4#12 m3 0.2s done +0; m5 0.2s done +0; m7 0.4s done +0; m9 1.4s done +0 | 0 catalysts
+[47/144 12s] c5#0 m3 0.2s done +0; m5 0.2s done +0; m7 0.4s done +0; m9 1.2s done +0 | 0 catalysts
+[48/144 12s] c5#4 m3 0.2s done +0; m5 0.2s done +0; m7 0.2s done +0; m9 1.2s done +0 | 0 catalysts
+[49/144 12s] c5#3 m3 0.2s done +0; m5 0.2s done +0; m7 0.2s done +0; m9 1.4s done +0 | 0 catalysts
+[50/144 13s] c5#7 m3 0.2s done +0; m5 0.2s done +0; m7 0.2s done +0; m9 1.2s done +0 | 0 catalysts
+[51/144 13s] c4#13 m3 0.2s done +0; m5 0.2s done +0; m7 0.6s done +0; m9 2.1s done +0 | 0 catalysts
+[52/144 13s] c5#5 m3 0.2s done +0; m5 0.2s done +0; m7 0.4s done +0; m9 1.7s done +0 | 0 catalysts
+[53/144 13s] c5#6 m3 0.2s done +0; m5 0.2s done +2; m7 0.4s done +0; m9 1.7s done +0 | 2 catalysts
+[54/144 13s] c5#2 m3 0.2s done +3; m5 0.2s done +2; m7 0.6s done +0; m9 2.1s done +0 | 5 catalysts
+[55/144 14s] c6#0 m3 0.2s done +0; m5 0.2s done +0; m7 0.2s done +0; m9 1.0s done +0 | 0 catalysts
+[56/144 14s] c5#8 m3 0.2s done +0; m5 0.2s done +0; m7 0.4s done +0; m9 1.7s done +0 | 0 catalysts
+[57/144 14s] c5#9 m3 0.2s done +0; m5 0.2s done +2; m7 0.4s done +0; m9 1.5s done +0 | 2 catalysts
+[58/144 14s] c6#5 m3 0.0s done +0; m5 0.2s done +0; m7 0.2s done +0; m9 1.0s done +0 | 0 catalysts
+[59/144 14s] c6#3 m3 0.2s done +0; m5 0.2s done +0; m7 0.2s done +0; m9 1.0s done +0 | 0 catalysts
+[60/144 14s] c6#2 m3 0.2s done +1; m5 0.2s done +1; m7 0.4s done +0; m9 1.4s done +0 | 2 catalysts
+[61/144 14s] c6#4 m3 0.2s done +0; m5 0.2s done +0; m7 0.2s done +0; m9 1.0s done +0 | 0 catalysts
+[62/144 14s] c7#0 m3 0.0s done +0; m5 0.0s done +0; m7 0.0s done +0; m9 0.0s done +0 | 0 catalysts
+[63/144 15s] c6#1 m3 0.2s done +0; m5 0.2s done +0; m7 0.4s done +0; m9 1.9s done +0 | 0 catalysts
+[64/144 15s] c6#8 m3 0.2s done +0; m5 0.2s done +0; m7 0.2s done +0; m9 0.6s done +0 | 0 catalysts
+[65/144 15s] c6#11 m3 0.2s done +0; m5 0.2s done +0; m7 0.2s done +0; m9 0.2s done +0 | 0 catalysts
+[66/144 15s] c6#7 m3 0.2s done +0; m5 0.2s done +0; m7 0.4s done +0; m9 1.4s done +0 | 0 catalysts
+[67/144 15s] c6#6 m3 0.2s done +0; m5 0.2s done +0; m7 0.4s done +0; m9 1.7s done +0 | 0 catalysts
+[68/144 15s] c7#8 m3 0.0s done +0; m5 0.0s done +0; m7 0.0s done +0; m9 0.0s done +0 | 0 catalysts
+[69/144 16s] c7#3 m3 0.2s done +0; m5 0.2s done +0; m7 0.2s done +0; m9 0.8s done +0 | 0 catalysts
+[70/144 16s] c7#2 m3 0.2s done +0; m5 0.2s done +0; m7 0.2s done +0; m9 1.0s done +0 | 0 catalysts
+[71/144 16s] c6#9 m3 0.2s done +0; m5 0.2s done +0; m7 0.4s done +0; m9 1.6s done +0 | 0 catalysts
+[72/144 16s] c7#1 m3 0.2s done +0; m5 0.2s done +0; m7 0.2s done +0; m9 1.2s done +0 | 0 catalysts
+[73/144 17s] c6#10 m3 0.2s done +0; m5 0.2s done +0; m7 0.8s done +0; m9 1.9s done +0 | 0 catalysts
+[74/144 17s] c7#10 m3 0.2s done +0; m5 0.2s done +0; m7 0.2s done +0; m9 0.6s done +0 | 0 catalysts
+[75/144 17s] c7#6 m3 0.2s done +0; m5 0.2s done +0; m7 0.4s done +0; m9 1.4s done +0 | 0 catalysts
+[76/144 17s] c7#5 m3 0.2s done +0; m5 0.2s done +0; m7 0.4s done +0; m9 1.6s done +0 | 0 catalysts
+[77/144 18s] c7#13 m3 0.2s done +0; m5 0.2s done +0; m7 0.2s done +0; m9 0.6s done +0 | 0 catalysts
+[78/144 18s] c7#4 m3 0.2s done +2; m5 0.2s done +1; m7 0.6s done +0; m9 2.1s done +0 | 3 catalysts
+[79/144 18s] c7#9 m3 0.2s done +0; m5 0.2s done +1; m7 0.4s done +0; m9 1.7s done +0 | 1 catalysts
+[80/144 18s] c7#12 m3 0.2s done +0; m5 0.2s done +0; m7 0.6s done +0; m9 1.2s done +0 | 0 catalysts
+[81/144 19s] c7#11 m3 0.2s done +0; m5 0.2s done +0; m7 0.4s done +0; m9 1.9s done +0 | 0 catalysts
+[82/144 19s] c8#5 m3 0.0s done +0; m5 0.2s done +0; m7 0.2s done +0; m9 0.6s done +0 | 0 catalysts
+[83/144 19s] c7#7 m3 0.2s done +0; m5 0.2s done +1; m7 0.6s done +0; m9 2.5s done +0 | 1 catalysts
+[84/144 20s] c8#4 m3 0.2s done +0; m5 0.2s done +0; m7 0.4s done +0; m9 1.4s done +0 | 0 catalysts
+[85/144 20s] c8#1 m3 0.2s done +0; m5 0.2s done +0; m7 0.4s done +0; m9 2.1s done +0 | 0 catalysts
+[86/144 20s] c8#3 m3 0.2s done +0; m5 0.2s done +1; m7 0.4s done +0; m9 2.1s done +0 | 1 catalysts
+[87/144 20s] c8#0 m3 0.2s done +0; m5 0.2s done +0; m7 0.6s done +0; m9 2.3s done +0 | 0 catalysts
+[88/144 21s] c8#2 m3 0.2s done +1; m5 0.2s done +0; m7 0.6s done +0; m9 2.1s done +0 | 1 catalysts
+[89/144 21s] c8#10 m3 0.2s done +0; m5 0.2s done +0; m7 0.4s done +0; m9 1.0s done +0 | 0 catalysts
+[90/144 21s] c8#7 m3 0.2s done +0; m5 0.2s done +0; m7 0.4s done +0; m9 1.9s done +0 | 0 catalysts
+[91/144 21s] c8#8 m3 0.2s done +0; m5 0.2s done +0; m7 0.4s done +0; m9 1.7s done +0 | 0 catalysts
+[92/144 22s] c9#0 m3 0.2s done +0; m5 0.2s done +0; m7 0.2s done +0; m9 0.6s done +0 | 0 catalysts
+[93/144 22s] c8#6 m3 0.2s done +0; m5 0.2s done +0; m7 0.6s done +0; m9 2.7s done +0 | 0 catalysts
+[94/144 22s] c8#9 m3 0.2s done +0; m5 0.2s done +0; m7 0.6s done +0; m9 2.1s done +0 | 0 catalysts
+[95/144 22s] c8#12 m3 0.2s done +0; m5 0.2s done +0; m7 0.4s done +0; m9 1.2s done +0 | 0 catalysts
+[96/144 23s] c9#4 m3 0.2s done +0; m5 0.2s done +0; m7 0.2s done +0; m9 0.6s done +0 | 0 catalysts
+[97/144 23s] c9#5 m3 0.2s done +0; m5 0.2s done +0; m7 0.2s done +0; m9 0.8s done +0 | 0 catalysts
+[98/144 23s] c9#2 m3 0.2s done +0; m5 0.2s done +0; m7 0.4s done +0; m9 1.4s done +0 | 0 catalysts
+[99/144 23s] c8#11 m3 0.2s done +0; m5 0.2s done +0; m7 0.6s done +0; m9 2.5s done +0 | 0 catalysts
+[100/144 23s] c9#3 m3 0.2s done +0; m5 0.2s done +0; m7 0.4s done +0; m9 1.4s done +0 | 0 catalysts
+[101/144 24s] c8#13 m3 0.2s done +0; m5 0.2s done +0; m7 0.6s done +0; m9 2.3s done +0 | 0 catalysts
+[102/144 24s] c9#1 m3 0.2s done +0; m5 0.2s done +0; m7 0.6s done +4; m9 2.3s done +0 | 4 catalysts
+[103/144 24s] c9#7 m3 0.2s done +0; m5 0.2s done +0; m7 0.4s done +0; m9 1.4s done +0 | 0 catalysts
+[104/144 25s] c9#6 m3 0.2s done +2; m5 0.2s done +0; m7 0.4s done +0; m9 2.1s done +0 | 2 catalysts
+[105/144 25s] c10#0 m3 0.2s done +1; m5 0.2s done +0; m7 0.2s done +0; m9 1.0s done +0 | 1 catalysts
+[106/144 25s] c9#9 m3 0.2s done +0; m5 0.2s done +0; m7 0.4s done +0; m9 1.6s done +0 | 0 catalysts
+[107/144 25s] c9#8 m3 0.2s done +0; m5 0.2s done +0; m7 0.6s done +0; m9 1.9s done +0 | 0 catalysts
+[108/144 26s] c10#3 m3 0.2s done +0; m5 0.2s done +1; m7 0.4s done +0; m9 1.2s done +0 | 1 catalysts
+[109/144 26s] c10#8 m3 0.0s done +0; m5 0.2s done +0; m7 0.2s done +0; m9 0.6s done +0 | 0 catalysts
+[110/144 26s] c10#1 m3 0.2s done +2; m5 0.2s done +1; m7 0.4s done +1; m9 1.9s done +0 | 4 catalysts
+[111/144 26s] c10#4 m3 0.2s done +0; m5 0.2s done +0; m7 0.4s done +0; m9 1.6s done +0 | 0 catalysts
+[112/144 26s] c10#2 m3 0.2s done +10; m5 0.2s done +0; m7 0.6s done +0; m9 1.9s done +0 | 10 catalysts
+[113/144 26s] c10#9 m3 0.2s done +0; m5 0.2s done +0; m7 0.2s done +0; m9 0.6s done +0 | 0 catalysts
+[114/144 27s] c10#5 m3 0.2s done +0; m5 0.2s done +0; m7 0.4s done +0; m9 1.9s done +0 | 0 catalysts
+[115/144 27s] c10#6 m3 0.2s done +2; m5 0.2s done +1; m7 0.6s done +0; m9 1.7s done +0 | 3 catalysts
+[116/144 27s] c10#7 m3 0.2s done +0; m5 0.2s done +0; m7 0.4s done +0; m9 1.7s done +0 | 0 catalysts
+[117/144 28s] c11#1 m3 0.2s done +0; m5 0.2s done +0; m7 0.2s done +0; m9 1.0s done +0 | 0 catalysts
+[118/144 28s] c10#10 m3 0.2s done +1; m5 0.2s done +0; m7 0.6s done +0; m9 1.4s done +0 | 1 catalysts
+[119/144 28s] c11#3 m3 0.2s done +0; m5 0.2s done +0; m7 0.4s done +0; m9 1.4s done +0 | 0 catalysts
+[120/144 28s] c11#0 m3 0.2s done +0; m5 0.2s done +0; m7 0.4s done +0; m9 2.1s done +0 | 0 catalysts
+[121/144 28s] c11#7 m3 0.2s done +0; m5 0.2s done +0; m7 0.2s done +0; m9 0.8s done +0 | 0 catalysts
+[122/144 29s] c11#2 m3 0.2s done +0; m5 0.2s done +0; m7 0.4s done +0; m9 1.9s done +0 | 0 catalysts
+[123/144 29s] c11#4 m3 0.2s done +0; m5 0.2s done +0; m7 0.4s done +0; m9 1.7s done +0 | 0 catalysts
+[124/144 29s] c11#5 m3 0.2s done +0; m5 0.2s done +0; m7 0.4s done +0; m9 1.6s done +0 | 0 catalysts
+[125/144 29s] c11#10 m3 0.2s done +0; m5 0.2s done +0; m7 0.2s done +0; m9 1.0s done +0 | 0 catalysts
+[126/144 30s] c11#6 m3 0.2s done +0; m5 0.2s done +0; m7 0.6s done +0; m9 2.5s done +0 | 0 catalysts
+[127/144 30s] c11#8 m3 0.2s done +0; m5 0.2s done +0; m7 0.6s done +0; m9 1.9s done +0 | 0 catalysts
+[128/144 30s] c12#4 m3 0.2s done +0; m5 0.2s done +0; m7 0.2s done +0; m9 0.8s done +0 | 0 catalysts
+[129/144 31s] c12#3 m3 0.2s done +1; m5 0.2s done +0; m7 0.2s done +0; m9 1.2s done +0 | 1 catalysts
+[130/144 31s] c12#2 m3 0.2s done +0; m5 0.2s done +1; m7 0.4s done +0; m9 1.4s done +0 | 1 catalysts
+[131/144 31s] c11#9 m3 0.2s done +0; m5 0.2s done +0; m7 0.6s done +0; m9 2.5s done +0 | 0 catalysts
+[132/144 31s] c11#11 m3 0.2s done +0; m5 0.2s done +0; m7 0.4s done +0; m9 1.9s done +0 | 0 catalysts
+[133/144 31s] a1#2 m3 0.0s done +0; m5 0.0s done +0; m7 0.0s done +0; m9 0.0s done +0 | 0 catalysts
+[134/144 31s] a1#3 m3 0.0s done +0; m5 0.0s done +0; m7 0.0s done +0; m9 0.0s done +0 | 0 catalysts
+[135/144 31s] c12#1 m3 0.2s done +0; m5 0.2s done +0; m7 0.4s done +0; m9 1.9s done +0 | 0 catalysts
+[136/144 31s] c12#0 m3 0.2s done +0; m5 0.2s done +0; m7 0.6s done +0; m9 1.9s done +0 | 0 catalysts
+[137/144 32s] c12#7 m3 0.2s done +0; m5 0.2s done +0; m7 0.2s done +0; m9 1.0s done +0 | 0 catalysts
+[138/144 32s] a1#4 m3 0.2s done +0; m5 0.2s done +0; m7 0.2s done +0; m9 0.2s done +0 | 0 catalysts
+[139/144 32s] c12#5 m3 0.2s done +0; m5 0.2s done +0; m7 0.6s done +0; m9 1.9s done +0 | 0 catalysts
+[140/144 33s] c12#8 m3 0.2s done +0; m5 0.2s done +0; m7 0.4s done +0; m9 1.7s done +0 | 0 catalysts
+[141/144 33s] a1#1 m3 0.2s done +1; m5 0.2s done +0; m7 0.4s done +0; m9 1.0s done +0 | 1 catalysts
+[142/144 33s] c12#6 m3 0.2s done +0; m5 0.2s done +0; m7 0.6s done +0; m9 1.9s done +0 | 0 catalysts
+[143/144 33s] a1#0 m3 0.2s done +1; m5 0.2s done +0; m7 0.4s done +0; m9 1.5s done +0 | 1 catalysts
+[144/144 33s] c12#9 m3 0.2s done +0; m5 0.2s done +0; m7 0.4s done +0; m9 1.7s done +0 | 0 catalysts
+merge: {'raw': 74, 'settled': 0, 'stable': 65, 'verified': 60, 'minimised': 2}, 51 reactions, 24 catalysts before tail-swap/orbit passes (1 s)
+merge: tail-swap moved 6, orbit pass dropped 11; 40 distinct reactions, 19 catalysts
+lists: 19 catalysts -> catlist-large.in 19, catlist-medium.in 10, catlist-small.in 4
