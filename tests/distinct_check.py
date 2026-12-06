@@ -4,7 +4,7 @@
 # must evolve like the class representative's up to one of the 8 symmetries, a time
 # shift and a translation, from the first generation both exist to generation G.
 import sys, os
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../casim"))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../tools/lib"))
 import casim as C
 
 G = int(sys.argv[2]) if len(sys.argv) > 2 else 150

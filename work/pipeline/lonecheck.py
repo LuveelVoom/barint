@@ -1,7 +1,7 @@
 # usage: lonecheck.py rule base.rle summary.rle out1 [out2 ...]
 # keeps results whose catalyst is stable in the rule and survives >= 10 gens after the first hit; groups by
 # (interacting catalyst cells, leftover at gen 300); writes the smallest catalyst of each group.
-import sys, os, collections; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../casim"))
+import sys, os, collections; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../tools/lib"))
 import casim as C
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from align import offset

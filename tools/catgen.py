@@ -22,11 +22,8 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 HERE = os.path.dirname(os.path.abspath(__file__))
 BARINT_DIR = os.path.dirname(HERE)
 TOOLS = os.path.dirname(BARINT_DIR)
-sys.path.insert(0, os.path.join(TOOLS, 'casim'))
-try:
-    import casim
-except ImportError:
-    sys.exit('catgen needs casim (expected at %s)' % os.path.join(TOOLS, 'casim'))
+sys.path.insert(0, os.path.join(HERE, 'lib'))
+import casim
 
 # ------------------------------------------------------------------ cells
 # Cells are sets of (x, y), x right, y down. Neighbourhood index = MAP order: NW 256 ... SE 1.

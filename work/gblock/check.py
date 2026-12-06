@@ -1,7 +1,7 @@
 # usage: check.py result.out [...]   re-simulates each Completed result with casim (B3/S23-q4i)
 # Reports: catalyst still, first gen the catalyst's ZOI changes, block + empty ring present at gen 300,
 # catalyst intact at 300, leftover (everything except catalyst and block) at 300.
-import sys, os; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../casim"))
+import sys, os; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../tools/lib"))
 import casim as C
 R="B3/S23-q4i"
 GL=[(1,0),(2,1),(0,2),(1,2),(2,2)]; BL=[(6,4),(7,4),(6,5),(7,5)]

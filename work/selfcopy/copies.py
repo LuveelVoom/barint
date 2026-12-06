@@ -10,7 +10,7 @@
 # catalyst's first contact, for an isolated copy of the input pattern (any of 8 orientations, every
 # cell of its 1-cell ring dead). Prints the catalysts that give one, with gen, position, orientation,
 # whether the catalyst is intact then and at gen 400.
-import sys, os; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../casim"))
+import sys, os; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../tools/lib"))
 import casim as C
 R="B2i3/S23-c"; BODY="2bo$b3o$2o2bo2$4b2o$4b2o$4b2o!"
 if "--target" in sys.argv:

@@ -1,4 +1,4 @@
-import sys, os; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../casim"))
+import sys, os; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../tools/lib"))
 import casim as C
 R="B36/S23"
 here=os.path.dirname(os.path.abspath(__file__))

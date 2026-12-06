@@ -1,4 +1,4 @@
-import sys, os, re; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../casim"))
+import sys, os, re; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../tools/lib"))
 import casim as C
 R="B2i3/S23-c"
 act=set([(0, 7),(1, 6),(1, 8),(2, 7),(4, 10),(4, 11),(5, 10),(5, 11),(9, 6),(9, 7),(10, 7),(10, 8),(11, 8),(11, 9)])

@@ -1,4 +1,4 @@
-import sys, os; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../casim"))
+import sys, os; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../tools/lib"))
 import casim as C
 here=os.path.dirname(os.path.abspath(__file__))
 co=set(map(tuple,(lambda p: p.coords() if callable(p.coords) else p.coords)(C.parse_rle(open(os.path.join(here,"rx2.rle")).read()))))

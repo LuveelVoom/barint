@@ -8,7 +8,7 @@
 # --min-leftover 1 drops pure eaters (nothing but the catalyst left at gen 300).
 import sys, os, math, collections, multiprocessing as mp
 HERE=os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../casim")); import casim as C
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../tools/lib")); import casim as C
 def opt(name, default):
     if name in sys.argv:
         k=sys.argv.index(name); v=sys.argv[k+1]; del sys.argv[k:k+2]; return v

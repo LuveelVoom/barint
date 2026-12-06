@@ -4,7 +4,7 @@
 #  - cells within 2 of anything ON before generation T (so nothing touches the glider or the
 #    block until the collision is T gens old: no glider eaters / eater-2 style catches),
 #  - cells within 2 of the glider's incoming lane.
-import sys, os; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../casim"))
+import sys, os; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../tools/lib"))
 import casim as C
 name=sys.argv[1]; T=int(sys.argv[2]); M=int(sys.argv[3]) if len(sys.argv)>3 else 6
 maxact=int(sys.argv[4]) if len(sys.argv)>4 else 8

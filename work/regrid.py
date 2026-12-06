@@ -3,7 +3,7 @@
 # so the "#C n:..." index lines stay valid. Files with more than 400 entries are split into
 # file_part1.rle, file_part2.rle, ... (400 entries each, numbering continues across parts).
 import sys, os, math, re
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../casim"))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../tools/lib"))
 import casim as C
 PER=400
 G=int(os.environ.get("GRID","50"))

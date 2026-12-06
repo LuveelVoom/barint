@@ -108,7 +108,7 @@ outside the box is never found. More in [dev/HANDOFF.md](dev/HANDOFF.md).
 ## Tests
 
 `bash tests/run.sh` runs the known-answer searches below (about 10 s), checks every
-distinct-results merge by simulation and that 4 threads give the same output as 1 (`tests/distinct_check.py`, needs casim next to this folder).
+distinct-results merge by simulation and that 4 threads give the same output as 1 (`tests/distinct_check.py`).
 
 | Input | Rule | Solutions | Distinct |
 |---|---|---|---|
