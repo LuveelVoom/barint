@@ -34,11 +34,12 @@ The old folder in life-misc is still there (a stopped job from 10 Nov runs its b
 
 ## 2026-12-06: `tools/envelope.py`
 
-- Search region from the envelope of gens A..B dilated by C (Chebyshev), optional `--min-dist`, `--toml`.
-- Checks: brute-force distance check of the region on B3/S23 glider (gens 4-8, C 2, D 1), B2i3/S23-c head,
+- Search region from the envelope of gens `--first-gen`..`--last-gen` dilated by `--buffer` (Chebyshev), optional
+  `--min-dist`, `--toml`. (Positional A B C in 12097e4.)
+- Checks: brute-force distance check of the region on B3/S23 glider (gens 4-8, buffer 2, min-dist 1), B2i3/S23-c head,
   B34j/S23 object; ran on a non-isotropic MAP (Life + N-only S1) and glider + state-C block (block kept,
-  not in the envelope). Round trip of `tests/minimal.toml`'s pattern (C 0): barint gives the same 17
-  solutions and identical stdout. Two generated glider regions (C 2-4 rings) gave 0 solutions, no
+  not in the envelope). Round trip of `tests/minimal.toml`'s pattern (buffer 0): barint gives the same 17
+  solutions and identical stdout. Two generated glider regions (buffer 2-4 rings) gave 0 solutions, no
   independent answer to compare with.
 - barint's `ParseWHeader` keeps every line not starting with `x`, so `#C` lines would be read as cells;
   the script writes none.

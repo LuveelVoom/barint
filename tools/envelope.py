@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Search region for barint from the envelope of the active pattern.
 
-    python3 tools/envelope.py IN.rle A B C [--rule R] [--min-dist D] [-o OUT.rle] [--toml TEMPLATE OUT.toml]
+    python3 tools/envelope.py IN.rle --last-gen N --buffer N [--first-gen N] [--min-dist N] [--rule R]
+                              [-o OUT.rle] [--toml TEMPLATE OUT.toml]
 
 IN is a two-state RLE (live cells = active pattern, state 1) or a LifeHistory RLE in barint's
-states. The pattern is run from gen 0 to B. The envelope is every cell that differs from the
-stable background (states 3 and 5) in some generation A..B. Unknown cells (state 2) are the cells
-at Chebyshev distance D..C from the envelope (D = 0 by default: the envelope itself included).
+states. The pattern is run from gen 0 to last-gen. The envelope is every cell that differs from
+the stable background (states 3 and 5) in some generation first-gen..last-gen. Unknown cells
+(state 2) are the cells at Chebyshev distance min-dist..buffer from the envelope (min-dist 0 by
+default: the envelope itself included).
 Cells already in states 1, 3, 4, 5, 6 keep their state; existing state-2 cells stay.
 """
 import argparse
@@ -87,9 +89,10 @@ def write_history(cells, rule):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('input', help='RLE file, or - for stdin')
-    ap.add_argument('A', type=int, help='first generation of the envelope')
-    ap.add_argument('B', type=int, help='last generation of the envelope')
-    ap.add_argument('C', type=int, help='buffer: unknown cells reach C cells beyond the envelope')
+    ap.add_argument('--first-gen', type=int, default=0, help='first generation of the envelope (default 0)')
+    ap.add_argument('--last-gen', type=int, required=True, help='last generation of the envelope')
+    ap.add_argument('--buffer', type=int, required=True,
+                    help='unknown cells reach this many cells beyond the envelope')
     ap.add_argument('--rule', help='rule (default: from the RLE header, History suffix removed; else B3/S23)')
     ap.add_argument('--min-dist', type=int, default=0,
                     help='unknown cells start at this distance from the envelope (1 = envelope itself stays OFF)')
@@ -97,8 +100,8 @@ def main():
     ap.add_argument('--toml', nargs=2, metavar=('TEMPLATE', 'OUT'),
                     help="copy TEMPLATE to OUT with its pattern and rule replaced")
     a = ap.parse_args()
-    if not 0 <= a.A <= a.B or a.C < 0 or not 0 <= a.min_dist <= a.C:
-        sys.exit('need 0 <= A <= B and 0 <= min-dist <= C')
+    if not 0 <= a.first_gen <= a.last_gen or not 0 <= a.min_dist <= a.buffer:
+        sys.exit('need 0 <= first-gen <= last-gen and 0 <= min-dist <= buffer')
 
     text = sys.stdin.read() if a.input == '-' else open(a.input).read()
     cells, hdr = read_history(text)
@@ -122,17 +125,17 @@ def main():
 
     pat = casim.Pattern.from_coords(on, r)
     env = set()
-    for t in range(a.B + 1):
-        if t >= a.A:
+    for t in range(a.last_gen + 1):
+        if t >= a.first_gen:
             env |= set(pat.coords()) ^ stable
         pat.step(1)
     if not env:
-        sys.exit(f'nothing active in gens {a.A}..{a.B}')
+        sys.exit(f'nothing active in gens {a.first_gen}..{a.last_gen}')
 
-    # Chebyshev distance from the envelope, up to C (BFS over 8-neighbours = Chebyshev rings).
+    # Chebyshev distance from the envelope, up to buffer (BFS over 8-neighbours = Chebyshev rings).
     dist = {p: 0 for p in env}
     frontier = list(env)
-    for d in range(1, a.C + 1):
+    for d in range(1, a.buffer + 1):
         nxt = []
         for (x, y) in frontier:
             for dx in (-1, 0, 1):
@@ -153,8 +156,8 @@ def main():
     rle = write_history(out, rule)
     xs = [p[0] for p in out]; ys = [p[1] for p in out]
     w, h = max(xs) - min(xs) + 1, max(ys) - min(ys) + 1
-    print(f'rule {rule}; envelope gens {a.A}..{a.B}: {len(env)} cells; '
-          f'{added} unknown cells at distance {a.min_dist}..{a.C}; box {w}x{h}', file=sys.stderr)
+    print(f'rule {rule}; envelope gens {a.first_gen}..{a.last_gen}: {len(env)} cells; '
+          f'{added} unknown cells at distance {a.min_dist}..{a.buffer}; box {w}x{h}', file=sys.stderr)
     if w > TORUS or h > TORUS:
         print(f'warning: {w}x{h} does not fit barint\'s {TORUS}x{TORUS} torus', file=sys.stderr)
 
