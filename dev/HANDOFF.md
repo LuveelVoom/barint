@@ -6,6 +6,32 @@ names kept), `tests/` (was `tests-int/`), `work/`, binary `barint`. Dropped from
 in history): `barrister-int/` (first port), `LifeStableState.life.hpp.orig`, `.gitmodules`.
 The old folder in life-misc is still there (a stopped job from 10 Nov runs its binary).
 
+## 2026-12-06: distinct-by-reaction; transition branching tried and shelved
+
+- Cause of the many still-life variants: the INT port branches on the value of one unknown still-life cell
+  in the frontier cell's 3x3 (upstream branches on the frontier cell's transition), so cells that don't
+  change the outcome are enumerated anyway and each variant reruns the rest of the reaction. The user's
+  `in.toml` run (B34j/S23, interrupted, 144 results): 7 distinct reactions (world XOR catalyst, gens
+  0-199, casim), 48/32/24/16/12/8/4 catalysts each.
+- `distinct-by-reaction` (default true; `Distinct.inc` step 3): merges results whose reaction (world XOR
+  catalyst from the first generation it differs from the unperturbed object to recovery +
+  min-stable-interval) is equal under the same shift/symmetry maps; keeps the smallest catalyst. Search
+  unchanged (stdout/results byte-identical apart from the distinct section). minimal 13 -> 4,
+  c4ship 818 -> 42, MAP (Life + N-only S1) variant of minimal 7 -> 3; every merged pair re-checked by
+  simulation (`tests/distinct_check.py`, DREACT lines), 0 wrong. catgen writes
+  `distinct-by-reaction = false` (its own reaction grouping; KAT identical). Not checked: barint's merge
+  on the user's 144 results (a 150 s rerun found none; the old resume file would need the full run).
+- Transition branching (dev/transition-branching.patch, against 12097e4 plus the step above; not in the
+  build): branch on the frontier cell's transition, keep a WindowConstraint per branch (forced cells,
+  pruning, re-applied when the generation is recomputed, honoured by completion, cells pinned in the
+  recorded solution). Far slower: minimal 97k nodes / 2.7 s with value branching vs > 976k nodes and
+  unfinished at 30 s; intB 0.4 s vs unfinished at 120 s (57% of transition branches had one option, 147
+  constraints at depth 156 by gen 12). Cause: constrained still-life cells stay unknown, the three-valued
+  step can't use the constraints, so every generation re-branches along the catalyst's edge. Probing
+  constraint cells both ways (TRPROBE in the patch): 40k nodes in 30 s, still unfinished. It would need
+  constraint-aware stepping (upstream gets this from Life's per-cell count options). Its correctness was
+  never tested (no run finished).
+
 ## 2026-12-06: `tools/envelope.py`
 
 - Search region from the envelope of gens A..B dilated by C (Chebyshev), optional `--min-dist`, `--toml`.

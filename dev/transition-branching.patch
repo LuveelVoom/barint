@@ -1,0 +1,571 @@
+diff --git a/Barrister.cpp b/Barrister.cpp
+index 7dd5aca..78b6e37 100644
+--- a/Barrister.cpp
++++ b/Barrister.cpp
+@@ -180,6 +180,21 @@ public:
+   double weight = 1.0;
+   unsigned depth = 0;   // number of branches above this node
+ 
++  // Transitions branched on whose windows still hold unknown still-life
++  // cells (branch-on-transitions); see WindowConstraint.
++  std::vector<WindowConstraint> constraints;
++  // The branched cells of generation gen keep their transition when that
++  // generation is recomputed.
++  void ApplyOverrides(LifeUnknownState &next, unsigned gen) const {
++    for (auto &c : constraints)
++      if (c.gen == gen) {
++        next.SetTransitionResult({c.x, c.y}, c.allowed);
++        next.TransferStable(stable, {c.x, c.y});
++      }
++  }
++  void BranchOnTransitions(std::pair<int, int> cell, unsigned mask, unsigned fixedOn,
++                           Transition allowed, double &passed);
++
+   SearchParams *params;
+   std::vector<Solution> *allSolutions;
+   std::set<std::string> *seenRotors;
+@@ -492,6 +507,7 @@ std::tuple<bool, bool> SearchState::PopulateFrontier() {
+ 
+     generation.state = lookahead;
+     generation.next = lookahead.StepMaintaining(stable);
++    ApplyOverrides(generation.next, gen);
+     generation.gen = gen;
+ 
+     bool updateresult = UpdateActive(generation, lookaheadActiveTimer, lookaheadStreakTimer);
+@@ -568,6 +584,7 @@ std::pair<bool, bool> SearchState::TryAdvance() {
+     frontier.state = frontier.next;
+     frontier.next = frontier.next.StepMaintaining(stable);
+     currentGen += 1;
++    ApplyOverrides(frontier.next, currentGen + 1);
+ 
+     LifeState active = frontier.state.ActiveComparedTo(stable) & stable.dead0 & ~params->exempt;
+     everActive |= active;
+@@ -668,6 +685,33 @@ bool SearchState::CalculateFrontier() {
+     }
+     anyChanges = anyChanges || propagateResult.changed;
+ 
++    if (!constraints.empty()) {
++      propagateResult = ApplyConstraints(stable, constraints, true);
++      if (!propagateResult.consistent)
++        return false;
++      anyChanges = anyChanges || propagateResult.changed;
++      if (getenv("TRPROBE")) {   // experiment: probe constraint cells both ways
++        LifeState cells = ConstraintCells(stable, constraints);
++        for (auto c = cells.FirstOn(); c.first != -1; cells.Erase(c), c = cells.FirstOn()) {
++          if (!stable.unknown.Get(c)) continue;
++          bool ok[2];
++          LifeStableState t[2];
++          for (int v = 0; v < 2; v++) {
++            t[v] = stable;
++            if (v) t[v].SetOn(c); else t[v].SetOff(c);
++            std::vector<WindowConstraint> cc = constraints;
++            ok[v] = t[v].Propagate().consistent && ApplyConstraints(t[v], cc, false).consistent;
++          }
++          if (!ok[0] && !ok[1]) return false;
++          if (!ok[0] || !ok[1]) {
++            stable = t[ok[1]];
++            anyChanges = true;
++            if (!ApplyConstraints(stable, constraints, true).consistent) return false;
++          }
++        }
++      }
++    }
++
+     stable.SanityCheck();
+   }
+ 
+@@ -1001,6 +1045,20 @@ void SearchState::SearchStep() {
+     return; // INT port: active unknown nearby, no stable cell to branch on (prunes; crude)
+   }
+ 
++  if (params->branchOnTransitions) {
++    // Branch on the frontier cell's transition; its window's unknown still-life
++    // cells stay unknown, held by a WindowConstraint. Falls back to the value
++    // branch below if the window has active unknowns.
++    unsigned x = branchCell.first, y = branchCell.second;
++    const LifeUnknownState &cur = frontier.state;
++    unsigned on9 = StableIndex9(cur.state, x, y), unk9 = StableIndex9(cur.unknown, x, y);
++    unsigned mask = unk9 & StableIndex9(cur.unknownStable, x, y) & StableIndex9(stable.unknown, x, y);
++    if (unk9 == mask) {
++      BranchOnTransitions(branchCell, mask, on9 & ~mask, frontier.AllowedTransitions(stable, branchCell), passed);
++      return;
++    }
++  }
++
+   // Hand off the second branch if a thread is idle (see Node).
+   bool handoff = gDynamicSplit && gCurNode &&
+                  gQueueLen.load(std::memory_order_relaxed) < gIdle.load(std::memory_order_relaxed);
+@@ -1065,6 +1123,90 @@ void SearchState::SearchStep() {
+   }
+ }
+ 
++void SearchState::BranchOnTransitions(std::pair<int, int> cell, unsigned mask, unsigned fixedOn,
++                                      Transition allowed, double &passed) {
++  Transition realised;
++  unsigned andM, orM;
++  if (!WindowOptions(fixedOn, mask, allowed, realised, andM, orM))
++    return;
++  allowed = TransitionSimplify(allowed & realised);
++  std::vector<Transition> ts;
++  for (Transition t : {Transition::OFF_TO_OFF, Transition::OFF_TO_ON, Transition::ON_TO_OFF,
++                       Transition::ON_TO_ON, Transition::STABLE_TO_STABLE})
++    if ((allowed & t) == t)
++      ts.push_back(t);
++  size_t n = ts.size();
++  if (getenv("TRDBG")) {
++    static std::atomic<long> calls{0}, singles{0}; static std::atomic<unsigned> maxd{0}, maxc{0};
++    calls++; if (n == 1) singles++;
++    if (depth > maxd) maxd = depth;
++    if (constraints.size() > maxc) maxc = constraints.size();
++    if ((calls & 0xfffff) == 0) fprintf(stderr, "TRDBG calls %ld singles %ld maxdepth %u maxconstraints %u gen %u cell %d,%d n %zu mask %x\n", calls.load(), singles.load(), maxd.load(), maxc.load(), currentGen, cell.first, cell.second, n, mask);
++  }
++  auto make = [&](size_t k) -> std::optional<SearchState> {
++    SearchState child = *this;
++    child.weight = weight / n;
++    child.depth = depth + 1;
++    child.constraints.push_back({(uint8_t)cell.first, (uint8_t)cell.second, (uint16_t)mask,
++                                 (uint16_t)fixedOn, ts[k], currentGen + 1});
++    if (!ApplyConstraints(child.stable, child.constraints, true).consistent)
++      return std::nullopt;
++    child.frontier.frontierCells = LifeState(); // force a full recompute
++    return child;
++  };
++
++  // Hand off the later branches if threads are idle (see Node).
++  bool handoff = gDynamicSplit && gCurNode && n > 1 &&
++                 gQueueLen.load(std::memory_order_relaxed) < gIdle.load(std::memory_order_relaxed);
++  std::vector<Node *> given(n, nullptr);
++  std::vector<bool> dead(n, false);
++  if (handoff) {
++    for (size_t k = 1; k < n; k++) {
++      auto child = make(k);
++      if (!child) { dead[k] = true; continue; }
++      Node *g = new Node;
++      g->st = std::make_unique<SearchState>(std::move(*child));
++      g->sai = std::make_unique<LifeStableState>(*stableAtInteraction);
++      g->parent = gCurNode;
++      gCurNode->outstanding++;
++      std::lock_guard<std::mutex> lock(gQueueMutex);
++      gQueue.push_back(g);
++      gQueueLen++;
++      gHandoffs++;
++      given[k] = g;
++    }
++  }
++
++  for (size_t k = 0; k < n; k++) {
++    if (dead[k])
++      continue;
++    if (depth < 32) {   // path string: index of the transition taken
++      gPath[depth] = '0' + (char)k;
++      gPath[depth + 1] = 0;
++    }
++    if (given[k]) {
++      passed += weight / n;
++      if (given[k]->claimed.exchange(1) == 0) {   // nobody took it: run it here
++        gCurNode->outstanding--;
++        SearchState child = std::move(*given[k]->st);
++        given[k]->st.reset();
++        given[k]->sai.reset();
++        Release(given[k]);
++        child.SearchStep();
++      } else {
++        gSteals++;
++        gCurNode->markers.push_back({(size_t)gOut->tellp(), allSolutions->size(), given[k]});
++      }
++      continue;
++    }
++    auto child = make(k);
++    if (!child)
++      continue;
++    passed += child->weight;
++    child->SearchStep();
++  }
++}
++
+ SearchState::SearchState(SearchParams &inparams,
+                          std::vector<Solution> &outsolutions,
+                          std::set<std::string> &outrotors,
+@@ -1121,7 +1263,7 @@ void SearchState::RecordOscillator() {
+ 
+     if(!(everActive.ZOI() & stable.unknown).IsEmpty()) {
+       auto [result, completed] = stable.CompleteStable(
+-          params->stabiliseResultsTimeout, params->minimiseResults);
++          params->stabiliseResultsTimeout, params->minimiseResults, &constraints);
+       if(!completed.IsEmpty()) {
+         stable.SetOn(completed);
+         stable.SetOff(~completed);
+@@ -1142,6 +1284,25 @@ void SearchState::RecordOscillator() {
+   }
+ }
+ 
++// Some assignment of the constraint windows' cells that the constraints and
++// the still-life propagation allow (OFF first), or false.
++static bool PinConstraints(LifeStableState &s, std::vector<WindowConstraint> cs, unsigned long budget = 100000) {
++  if (!ApplyConstraints(s, cs, true).consistent)
++    return false;
++  if (cs.empty())
++    return true;
++  auto cell = ConstraintCells(s, cs).FirstOn();
++  for (int v = 0; v < 2 && budget; v++) {
++    LifeStableState t = s;
++    if (v) t.SetOn(cell); else t.SetOff(cell);
++    if (t.Propagate().consistent && PinConstraints(t, cs, --budget)) {
++      s = t;
++      return true;
++    }
++  }
++  return false;
++}
++
+ void SearchState::RecordSolution() {
+   Solution solution;
+   solution.stable = stable;
+@@ -1150,7 +1311,21 @@ void SearchState::RecordSolution() {
+   solution.recoveryGen = currentGen - params->minStableInterval + 1;
+ 
+   if (params->stabiliseResults) {
+-    std::tie(solution.completionResult, solution.completed) = stable.CompleteStable(params->stabiliseResultsTimeout, params->minimiseResults);
++    std::tie(solution.completionResult, solution.completed) = stable.CompleteStable(params->stabiliseResultsTimeout, params->minimiseResults, &constraints);
++  }
++  if (!constraints.empty()) {
++    // The reaction depends on these cells: fix them (from the completion, or
++    // from any assignment the constraints allow) so trimming, filters and
++    // metasearch rounds see the reaction that was found.
++    LifeState cells = ConstraintCells(stable, constraints);
++    if (params->stabiliseResults && solution.completionResult == CompletionResult::COMPLETED) {
++      solution.stable.SetOn(cells & solution.completed);
++      solution.stable.SetOff(cells & ~solution.completed);
++    } else {
++      LifeStableState pinned = stable;
++      if (PinConstraints(pinned, constraints))
++        solution.stable = pinned;
++    }
+   }
+ 
+   LifeState startingActive = params->startingState.state & ~params->stable.state;
+@@ -1409,10 +1584,11 @@ void MetaSearch(SearchParams &params) {
+ // ---- task runner, resume file, distinct / history output (barint) ----
+ static_assert(std::is_trivially_copyable_v<Solution>, "resume file stores Solution as raw bytes");
+ 
+-static uint64_t InputHash(const std::string &text, unsigned splitDepth) {
++static uint64_t InputHash(const std::string &text, unsigned splitDepth, bool transitions) {
+   uint64_t h = 1469598103934665603ull;   // FNV-1a
+   for (unsigned char c : text) { h ^= c; h *= 1099511628211ull; }
+   h ^= splitDepth; h *= 1099511628211ull;
++  if (transitions) { h ^= 0x7472616e73ull; h *= 1099511628211ull; }   // a different search tree
+   return h;
+ }
+ template <class T> static void PutRaw(std::ostream &f, const T &v) { f.write((const char *)&v, sizeof v); }
+@@ -1699,20 +1875,21 @@ static void WriteDistinct(SearchParams &params, std::vector<Solution> &allSoluti
+ int main(int argc, char *argv[]) {
+   std::string input;
+   int cliThreads = -1, cliSplit = -1, cliMaxTime = -1;
+-  bool resume = false;
++  bool resume = false, cliValueBranching = false;
+   for (int a = 1; a < argc; a++) {
+     std::string arg = argv[a];
+     if (arg == "--threads" && a + 1 < argc) cliThreads = atoi(argv[++a]);
+     else if (arg == "--split-depth" && a + 1 < argc) cliSplit = atoi(argv[++a]);
+     else if (arg == "--max-time" && a + 1 < argc) cliMaxTime = atoi(argv[++a]);
+     else if (arg == "--resume") resume = true;
++    else if (arg == "--value-branching") cliValueBranching = true;
+     else if (arg[0] == '-') {
+-      std::cerr << "usage: barint search.toml [--threads n] [--split-depth n] [--max-time s] [--resume]" << std::endl;
++      std::cerr << "usage: barint search.toml [--threads n] [--split-depth n] [--max-time s] [--resume] [--value-branching]" << std::endl;
+       return 1;
+     } else input = arg;
+   }
+   if (input.empty()) {
+-    std::cerr << "usage: barint search.toml [--threads n] [--split-depth n] [--max-time s] [--resume]" << std::endl;
++    std::cerr << "usage: barint search.toml [--threads n] [--split-depth n] [--max-time s] [--resume] [--value-branching]" << std::endl;
+     return 1;
+   }
+   auto toml = toml::parse(input);
+@@ -1720,6 +1897,7 @@ int main(int argc, char *argv[]) {
+   if (cliThreads >= 0) params.threads = cliThreads;
+   if (cliSplit >= 0) params.splitDepth = cliSplit;
+   if (cliMaxTime >= 0) params.maxTime = cliMaxTime;
++  if (cliValueBranching) params.branchOnTransitions = false;
+   if (params.threads == 0) params.threads = std::max(1u, std::thread::hardware_concurrency());
+   gSplitDepth = params.splitDepth;
+   gDynamicSplit = params.dynamicSplit;
+@@ -1765,7 +1943,7 @@ int main(int argc, char *argv[]) {
+       std::string text((std::istreambuf_iterator<char>(tf)), std::istreambuf_iterator<char>());
+       bool interrupted = false;
+       allSolutions = RunTasks(params, seenRotors, params.threads, resumePath, resume,
+-                              InputHash(text, params.splitDepth), interrupted);
++                              InputHash(text, params.splitDepth, params.branchOnTransitions), interrupted);
+       if (interrupted) {
+         WriteResultsFile(params.outputFile, allSolutions, "search interrupted (finished tasks only)");
+         WriteDistinct(params, allSolutions, false, "search interrupted");
+diff --git a/LifeStableState.hpp b/LifeStableState.hpp
+index 4482ff4..5cbcb3d 100644
+--- a/LifeStableState.hpp
++++ b/LifeStableState.hpp
+@@ -22,6 +22,7 @@
+ #include "LifeAPI.h"
+ #include "Parsing.hpp"
+ #include "LifeHistoryState.hpp"
++#include "Transition.hpp"
+ 
+ struct PropagateResult {
+   bool consistent;
+@@ -34,6 +35,20 @@ enum struct CompletionResult {
+   TIMEOUT,
+ };
+ 
++class LifeStableState;
++
++// A transition the search branched on (branch-on-transitions): at generation
++// gen - 1 the 3x3 around (x, y) had the known cells fixedOn and, at the bits of
++// mask, cells equal to the still life's (then unknown) cells at the same
++// place. The window's next centre value must give one of the transitions in
++// allowed. Bits in IntIndex9 order (bit 8 = centre).
++struct WindowConstraint {
++  uint8_t x, y;
++  uint16_t mask, fixedOn;
++  Transition allowed;
++  unsigned gen;
++};
++
+ class LifeStableState {
+ public:
+   LifeState state;
+@@ -86,8 +101,10 @@ public:
+   }
+ 
+   CompletionResult CompleteStableStep(std::chrono::system_clock::time_point &timeLimit, bool minimise,
+-                                      bool useSeed, const LifeState &seed, unsigned &maxPop, LifeState &best);
+-  std::pair<CompletionResult, LifeState> CompleteStable(unsigned timeout, bool minimise);
++                                      bool useSeed, const LifeState &seed, unsigned &maxPop, LifeState &best,
++                                      const std::vector<WindowConstraint> *cs = nullptr);
++  std::pair<CompletionResult, LifeState> CompleteStable(unsigned timeout, bool minimise,
++                                                         const std::vector<WindowConstraint> *cs = nullptr);
+ 
+   bool CompatibleWith(const LifeState &desired) const {
+     return (~unknown & (state ^ desired)).IsEmpty();
+@@ -118,6 +135,42 @@ inline unsigned StableIndex9(const LifeState &s, unsigned x, unsigned y) {
+   return IntIndex9(s[(x + N - 1) % N], s[x], s[(x + 1) % N], y);
+ }
+ 
++// Which of the transitions in allowed some completion of the unknown bits
++// (unk9) of the window on9 realises; andMask / orMask over the completions
++// that realise one. False if none does.
++inline bool WindowOptions(unsigned on9, unsigned unk9, Transition allowed, Transition &realised,
++                          unsigned &andMask, unsigned &orMask) {
++  auto pairOf = [](Transition t) -> int { // prev<<1 | next, or -1 for STABLE
++    switch (t) {
++    case Transition::OFF_TO_OFF: return 0;
++    case Transition::OFF_TO_ON: return 1;
++    case Transition::ON_TO_OFF: return 2;
++    case Transition::ON_TO_ON: return 3;
++    default: return -1;
++    }
++  };
++  andMask = 511; orMask = 0;
++  realised = Transition::IMPOSSIBLE;
++  bool any = false;
++  unsigned sub = 0;
++  while (true) {
++    unsigned xbits = on9 | sub;
++    unsigned prev = (xbits >> 8) & 1, next = gIntRule.next[xbits];
++    int pr = (int)(prev << 1 | next);
++    bool ok = false;
++    for (Transition t : {Transition::OFF_TO_OFF, Transition::OFF_TO_ON, Transition::ON_TO_OFF,
++                         Transition::ON_TO_ON, Transition::STABLE_TO_STABLE}) {
++      if ((allowed & t) != t) continue;
++      int want = pairOf(t);
++      if (want >= 0 ? want == pr : prev == next) { ok = true; realised |= t; }
++    }
++    if (ok) { any = true; andMask &= xbits; orMask |= xbits; }
++    if (sub == unk9) break;
++    sub = (sub - unk9) & unk9;
++  }
++  return any;
++}
++
+ PropagateResult LifeStableState::Propagate() {
+   bool anyChange = false;
+   LifeState todo = fullCheck ? state.ZOI() : (dirty.ZOI() & state.ZOI());
+@@ -156,6 +209,53 @@ PropagateResult LifeStableState::Propagate() {
+   return {true, anyChange};
+ }
+ 
++// Forces the cells every remaining completion of a constraint window agrees on
++// and propagates, until nothing changes. erase: drop constraints whose window
++// is fully known (they are then satisfied).
++inline PropagateResult ApplyConstraints(LifeStableState &s, std::vector<WindowConstraint> &cs, bool erase) {
++  bool any = false;
++  while (true) {
++    bool changed = false;
++    for (size_t i = 0; i < cs.size();) {
++      const WindowConstraint c = cs[i];
++      unsigned sOn = StableIndex9(s.state, c.x, c.y), sUnk = StableIndex9(s.unknown, c.x, c.y);
++      unsigned on9 = c.fixedOn | (sOn & c.mask), unk9 = sUnk & c.mask;
++      Transition realised;
++      unsigned andM, orM;
++      if (!WindowOptions(on9, unk9, c.allowed, realised, andM, orM))
++        return {false, any};
++      unsigned fOn = andM & unk9, fOff = ~orM & unk9 & 511u;
++      for (unsigned b = 0; b < 9; b++) {
++        if (!((fOn | fOff) >> b & 1)) continue;
++        std::pair<int, int> cell = {(int)((c.x + N + kPosDX[b]) % N), (int)((c.y + 64 + kPosDY[b]) & 63)};
++        if (fOn >> b & 1) s.SetOn(cell); else s.SetOff(cell);
++        changed = true;
++      }
++      if (erase && unk9 == (fOn | fOff)) {
++        cs.erase(cs.begin() + i);
++        continue;
++      }
++      i++;
++    }
++    if (!changed)
++      break;
++    any = true;
++    if (!s.Propagate().consistent)
++      return {false, true};
++  }
++  return {true, any};
++}
++
++// Unknown still-life cells in the windows of the constraints.
++inline LifeState ConstraintCells(const LifeStableState &s, const std::vector<WindowConstraint> &cs) {
++  LifeState out;
++  for (auto &c : cs)
++    for (unsigned b = 0; b < 9; b++)
++      if (c.mask >> b & 1)
++        out.Set((c.x + N + kPosDX[b]) % N, (c.y + 64 + kPosDY[b]) & 63);
++  return out & s.unknown;
++}
++
+ // Join of two propagated, consistent refinements of the same state: keeps the
+ // cells both agree on. Those are implied facts, so the result is consistent;
+ // only the cells that became known need their windows re-checked.
+@@ -241,30 +341,47 @@ PropagateResult LifeStableState::TestUnknowns(const LifeState &cells) {
+ // from every ON cell can always be OFF (no B0).
+ CompletionResult LifeStableState::CompleteStableStep(
+     std::chrono::system_clock::time_point &timeLimit, bool minimise,
+-    bool useSeed, const LifeState &seed, unsigned &maxPop, LifeState &best) {
++    bool useSeed, const LifeState &seed, unsigned &maxPop, LifeState &best,
++    const std::vector<WindowConstraint> *cs) {
+   if (std::chrono::system_clock::now() > timeLimit)
+     return CompletionResult::TIMEOUT;
+ 
+   if (!Propagate().consistent)
+     return CompletionResult::INCONSISTENT;
+ 
++  // Windows of transitions the search branched on: the completion must keep them.
++  std::vector<WindowConstraint> local;
++  if (cs && !cs->empty()) {
++    local = *cs;
++    if (!ApplyConstraints(*this, local, true).consistent)
++      return CompletionResult::INCONSISTENT;
++    cs = &local;
++  }
++  LifeState pinned = cs ? ConstraintCells(*this, *cs) : LifeState();
++
+   if (state.GetPop() >= maxPop)
+     return CompletionResult::COMPLETED;
+ 
+   LifeState settable = unknown & state.ZOI();
+   if (settable.IsEmpty()) {
+     // Every unknown cell is at distance >= 2 from all ON cells. Turning them
+-    // all OFF usually works; check it exactly, else branch on distance 2.
++    // all OFF usually works; check it exactly, else branch on distance 2
++    // (and on cells of constraint windows).
+     LifeStableState allOff = *this;
+     allOff.state &= ~allOff.unknown;
+     allOff.unknown = LifeState();
+     allOff.fullCheck = true;
+-    if (allOff.Propagate().consistent) {
++    bool ok = allOff.Propagate().consistent;
++    if (ok && cs) {
++      std::vector<WindowConstraint> check = *cs;
++      ok = ApplyConstraints(allOff, check, false).consistent;
++    }
++    if (ok) {
+       best = state;
+       maxPop = state.GetPop();
+       return CompletionResult::COMPLETED;
+     }
+-    settable = unknown & state.ZOI().ZOI();
++    settable = unknown & (state.ZOI().ZOI() | pinned);
+     if (settable.IsEmpty())
+       return CompletionResult::INCONSISTENT;
+   }
+@@ -283,18 +400,19 @@ CompletionResult LifeStableState::CompleteStableStep(
+   {
+     LifeStableState next = *this;
+     next.SetOff(cell);
+-    auto result = next.CompleteStableStep(timeLimit, minimise, useSeed, seed, maxPop, best);
++    auto result = next.CompleteStableStep(timeLimit, minimise, useSeed, seed, maxPop, best, cs);
+     if (result == CompletionResult::TIMEOUT)
+       return CompletionResult::TIMEOUT;
+     if (!minimise && result == CompletionResult::COMPLETED)
+       return CompletionResult::COMPLETED;
+   }
+   SetOn(cell);
+-  return CompleteStableStep(timeLimit, minimise, useSeed, seed, maxPop, best);
++  return CompleteStableStep(timeLimit, minimise, useSeed, seed, maxPop, best, cs);
+ }
+ 
+-std::pair<CompletionResult, LifeState> LifeStableState::CompleteStable(unsigned timeout, bool minimise) {
+-  if (state.IsEmpty())
++std::pair<CompletionResult, LifeState> LifeStableState::CompleteStable(unsigned timeout, bool minimise,
++                                                                        const std::vector<WindowConstraint> *cs) {
++  if (state.IsEmpty() && (!cs || cs->empty()))
+     return {CompletionResult::COMPLETED, LifeState()};
+   if (unknown.IsEmpty())
+     return {CompletionResult::COMPLETED, state};
+@@ -306,13 +424,17 @@ std::pair<CompletionResult, LifeState> LifeStableState::CompleteStable(unsigned
+ 
+   // First look for a completion with a small bounding box
+   LifeState searchArea = state;
+-  while (!(unknown & ~searchArea).IsEmpty()) {
++  if (cs) searchArea |= ConstraintCells(*this, *cs);
++  if (searchArea.IsEmpty()) searchArea = unknown;
++  bool firstArea = true;
++  while (firstArea || !(unknown & ~searchArea).IsEmpty()) {
++    firstArea = false;
+     searchArea = searchArea.ZOI();
+     LifeStableState copy = *this;
+     copy.unknown &= searchArea;
+     copy.fullCheck = true;
+     copy.UpdateZOI();
+-    result = copy.CompleteStableStep(timeLimit, minimise, false, state, maxPop, best);
++    result = copy.CompleteStableStep(timeLimit, minimise, false, state, maxPop, best, cs);
+     if (best.GetPop() > 0 || std::chrono::system_clock::now() > timeLimit)
+       break;
+   }
+@@ -325,7 +447,7 @@ std::pair<CompletionResult, LifeState> LifeStableState::CompleteStable(unsigned
+     LifeStableState copy = *this;
+     copy.unknown &= searchArea.BigZOI();
+     copy.fullCheck = true;
+-    copy.CompleteStableStep(timeLimit, minimise, true, state | best, maxPop, best);
++    copy.CompleteStableStep(timeLimit, minimise, true, state | best, maxPop, best, cs);
+   }
+   return {CompletionResult::COMPLETED, best};
+ }
+diff --git a/Params.hpp b/Params.hpp
+index fc4cf5f..90d4ddd 100644
+--- a/Params.hpp
++++ b/Params.hpp
+@@ -90,6 +90,8 @@ public:
+   bool pipeResults;
+   std::string outputFile;
+   bool distinctResults;
++  bool distinctByReaction;
++  bool branchOnTransitions;
+   bool historyOutput;
+   unsigned threads;
+   unsigned splitDepth;
+@@ -187,6 +189,8 @@ SearchParams SearchParams::FromToml(toml::value &toml) {
+   }
+   params.outputFile = toml::find_or(toml, "output-file", "");
+   params.distinctResults = toml::find_or(toml, "distinct-results", true);
++  params.distinctByReaction = toml::find_or(toml, "distinct-by-reaction", true);
++  params.branchOnTransitions = toml::find_or(toml, "branch-on-transitions", true);
+   params.historyOutput = toml::find_or(toml, "history-output", false);
+   params.threads = toml::find_or(toml, "threads", 1);
+   params.splitDepth = toml::find_or(toml, "split-depth", 10);

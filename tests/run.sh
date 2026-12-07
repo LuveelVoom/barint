@@ -5,7 +5,7 @@ bin="$(cd "$(dirname "${1:-$here/../barint}")" && pwd)/$(basename "${1:-barint}"
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 cp "$here"/*.toml "$here"/*.rle "$tmp"/; cd "$tmp"
 fail=0
-for t in "intB 1 1" "minimal 17 13" "c4ship 1627 818"; do
+for t in "intB 1 1" "minimal 17 4" "c4ship 1627 42"; do
   set -- $t
   DISTINCTDBG=1 "$bin" $1.toml > $1.out 2> $1.err
   n=$(head -1 $1-results.rle | awk '{print $2}'); d=$(head -1 $1-distinct.rle | awk '{print $2}')

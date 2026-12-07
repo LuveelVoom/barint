@@ -20,6 +20,7 @@ file names (`Barrister.cpp` etc.). The full parameter reference is upstream's, i
 | `rule` | `"B3/S23"` | Hensel INT, B/S, or `MAP…` |
 | `output-file` | `<input>-results.rle` | all solutions, one per 70×70 tile, 8 per row |
 | `distinct-results` | `true` | also write `<input>-distinct.rle` (below) |
+| `distinct-by-reaction` | `true` | distinct list: also merge results with the same reaction and different catalysts (step 3 below) |
 | `history-output` | `false` | also write `<input>-distinct-history.rle`: same tiles in `<rule>History`, starting active cells state 1, the rest state 3 |
 | `threads` | `1` | `0` = all cores |
 | `split-depth` | `10` | depth at which the tree is cut into tasks (the unit of resume) |
@@ -52,9 +53,14 @@ Command line: `./barint search.toml [--threads n] [--split-depth n] [--max-time 
   2. Results that are then equal after a shift along the starting object's path by whole
      periods, or after a symmetry of the rule that maps the starting object onto one of its own
      phases moving the same way (glide symmetries included), are merged. The smallest is kept.
+  3. With `distinct-by-reaction`, results whose reactions are equal under the same shifts and
+     symmetries are merged whatever the catalyst. The reaction is world XOR catalyst from the
+     first generation that differs from the unperturbed object to recovery + `min-stable-interval`.
+     The smallest catalyst is kept. Escaping objects may still hit the dropped variants
+     differently later.
 
   The starting object is the state-1 cells. If it has no period up to 256, or the input has
-  stable cells that start OFF (state 4), only step 1 is done. Results whose completion failed
+  stable cells that start OFF (state 4), step 2 is skipped and step 3 uses no shifts or symmetries. Results whose completion failed
   are kept as they are.
 
 ## Catlist generator (`tools/catgen.py`)
@@ -128,8 +134,8 @@ distinct-results merge by simulation and that 4 threads give the same output as 
 | Input | Rule | Solutions | Distinct |
 |---|---|---|---|
 | `tests/intB.toml` | B2i3/S23-c | 1 | 1 |
-| `tests/minimal.toml` | B3/S23 | 17 | 13 |
-| `tests/c4ship.toml` | B2cin3aceiy4cqr5k6eik78/S12-ck3cikqy4-knrtw5aknqr6ac7e8 | 1627 | 818 |
+| `tests/minimal.toml` | B3/S23 | 17 | 4 |
+| `tests/c4ship.toml` | B2cin3aceiy4cqr5k6eik78/S12-ck3cikqy4-knrtw5aknqr6ac7e8 | 1627 | 42 |
 
 `bash tests/catgen_kat.sh` (about 5 s) runs catgen on B3/S23 with glider + pi seeds and compares the
 large catlist with `tests/catgen_life_kat.in`.

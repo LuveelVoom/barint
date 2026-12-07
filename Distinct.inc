@@ -6,6 +6,11 @@
 //   2. Results equal after a shift along the starting object's path by whole
 //      periods, or after a symmetry of the rule mapping the starting object to
 //      one of its own phases (moving the same way), are merged.
+//   3. (distinct-by-reaction) Results whose reactions are equal under the same
+//      maps are merged, whatever the catalyst: the reaction is the sequence of
+//      cells differing from the catalyst (world XOR catalyst) from the first
+//      generation it differs from the unperturbed object to recovery +
+//      min-stable-interval. The smallest catalyst is kept.
 // Only COMPLETED results take part; the others are kept as they are.
 // Coordinates: x = column, y = bit, both taken into [-32, 32).
 
@@ -175,6 +180,42 @@ static CellList CanonicalKey(const CellList &cells, const DistinctInfo &info) {
   return best;
 }
 
+// Reaction up to the maps: frames (world XOR catalyst) from the first
+// generation that differs from the unperturbed object to T.
+static std::vector<CellList> ReactionKey(const LifeState &world, const LifeState &cat,
+                                         const LifeState &active, unsigned T, const DistinctInfo &info) {
+  std::vector<CellList> frames;
+  LifeState w = world, o = active;
+  bool started = false;
+  for (unsigned g = 0; g <= T; g++) {
+    LifeState f = w ^ cat;
+    if (!started && !(f == o)) started = true;
+    if (started) frames.push_back(CentredCells(f));
+    w.Step(); o.Step();
+  }
+  std::vector<CellList> best;
+  bool first = true;
+  for (auto &[t, off] : info.maps) {
+    std::vector<CellList> c = frames;
+    long mn = LONG_MAX;
+    long dd = (long)info.d.first * info.d.first + (long)info.d.second * info.d.second;
+    for (auto &fr : c)
+      for (auto &p : fr) {
+        auto [tx, ty] = TransformCell(t, p.first, p.second);
+        p = {tx + off.first, ty + off.second};
+        mn = std::min(mn, (long)p.first * info.d.first + (long)p.second * info.d.second);
+      }
+    if (info.moving && mn != LONG_MAX) {   // shift by whole periods, as in CanonicalKey
+      long k = -(long)std::floor((double)mn / dd);
+      for (auto &fr : c)
+        for (auto &p : fr) { p.first += k * info.d.first; p.second += k * info.d.second; }
+    }
+    for (auto &fr : c) std::sort(fr.begin(), fr.end());
+    if (first || c < best) { best = std::move(c); first = false; }
+  }
+  return best;
+}
+
 std::vector<Solution> DistinctSolutions(const SearchParams &params, const std::vector<Solution> &solutions, std::string &summary) {
   DistinctInfo info = AnalyseStart(params);
   LifeState active = params.startingState.state & ~params.stable.state;
@@ -213,9 +254,39 @@ std::vector<Solution> DistinctSolutions(const SearchParams &params, const std::v
       out[it->second] = r;   // keep the smallest
     }
   }
+  size_t afterShape = out.size(), reactionMerged = 0;
+  if (params.distinctByReaction) {
+    std::vector<Solution> out2;
+    std::map<std::vector<CellList>, size_t> seenR;
+    for (auto &r : out) {
+      if (r.completionResult != CompletionResult::COMPLETED) { out2.push_back(r); continue; }
+      LifeState cat = r.state & ~active;
+      unsigned T = r.recoveryGen + params.minStableInterval;
+      auto key = ReactionKey(r.state, cat, active, T, info);
+      auto it = seenR.find(key);
+      size_t cls = it == seenR.end() ? out2.size() : it->second;
+      if (getenv("DISTINCTDBG")) {
+        fprintf(stderr, "DREACT %zu", cls);
+        for (auto [x, y] : CentredCells(cat)) fprintf(stderr, " %d,%d", x, y);
+        fprintf(stderr, " T%u\n", T);
+      }
+      if (it == seenR.end()) {
+        seenR[key] = out2.size();
+        out2.push_back(r);
+      } else {
+        reactionMerged++;
+        if (cat.GetPop() < (out2[cls].state & ~active).GetPop())
+          out2[cls] = r;   // keep the smallest catalyst
+      }
+    }
+    out = std::move(out2);
+  }
   std::ostringstream o;
   o << out.size() << " distinct of " << solutions.size() << " (" << inertDropped
-    << " had pieces that never matter; " << info.summary << ")";
+    << " had pieces that never matter";
+  if (params.distinctByReaction)
+    o << ", " << reactionMerged << " of " << afterShape << " merged as the same reaction with another catalyst";
+  o << "; " << info.summary << ")";
   summary = o.str();
   return out;
 }

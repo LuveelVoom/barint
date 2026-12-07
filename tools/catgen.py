@@ -433,6 +433,7 @@ def run_window(a, out, seed, n, win, first_active):
         with open(base + '.toml', 'w') as f:
             f.write('first-active-range = [%d, %d]\nactive-window-range = [0, %d]\nmin-stable-interval = %d\n'
                     'max-active-cells = %d\nexempt-existing = false\nrule = "%s"\nstabilise-results = true\n'
+                    'distinct-by-reaction = false\n'
                     'max-time = %d\npattern-center = [%d, %d]\noutput-file = "%s"\npattern = \'\'\'\n%s\n\'\'\'\n'
                     % (first_active[0], first_active[1], a.active_window, a.min_stable, m, a.rule, cap,
                        pcx, pcy, base + '-results.rle', pat))
