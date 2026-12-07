@@ -6,6 +6,18 @@ names kept), `tests/` (was `tests-int/`), `work/`, binary `barint`. Dropped from
 in history): `barrister-int/` (first port), `LifeStableState.life.hpp.orig`, `.gitmodules`.
 The old folder in life-misc is still there (a stopped job from 10 Nov runs its binary).
 
+## 2026-12-06: `tools/envelope.py`
+
+- Search region from the envelope of gens A..B dilated by C (Chebyshev), optional `--min-dist`, `--toml`.
+- Checks: brute-force distance check of the region on B3/S23 glider (gens 4-8, C 2, D 1), B2i3/S23-c head,
+  B34j/S23 object; ran on a non-isotropic MAP (Life + N-only S1) and glider + state-C block (block kept,
+  not in the envelope). Round trip of `tests/minimal.toml`'s pattern (C 0): barint gives the same 17
+  solutions and identical stdout. Two generated glider regions (C 2-4 rings) gave 0 solutions, no
+  independent answer to compare with.
+- barint's `ParseWHeader` keeps every line not starting with `x`, so `#C` lines would be read as cells;
+  the script writes none.
+- Not checked: whether Golly accepts `<rule>History` for INT/MAP rules (barint ignores the header rule).
+
 ## 2026-12-02: catlist generator `tools/catgen.py`
 
 - From the cloud-session prototype in `work.tar.gz` (`work/catgen/`: pick2.py, run2.py, merge7.py; rule

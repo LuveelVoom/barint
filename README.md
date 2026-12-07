@@ -99,6 +99,21 @@ barint's 64×64 torus can bend reactions of large objects (merge drops anything 
 Only still-life catalysts. B0 rules are rejected. transcensus rejects non-isotropic rules, so for
 those use `--no-census --object ...`.
 
+## Envelope region (`tools/envelope.py`)
+
+```
+python3 tools/envelope.py IN.rle A B C [--min-dist D] [--rule R] [-o OUT.rle] [--toml TEMPLATE OUT.toml]
+```
+
+Runs the pattern to gen B and marks as unknown (state 2) every cell within Chebyshev distance C of
+the envelope of gens A..B (the cells that differ from the stable background in any of those gens).
+`--min-dist D` leaves cells closer than D OFF (1 = the envelope itself stays clear). IN is a
+two-state RLE (live cells become state 1) or a LifeHistory RLE in barint's states; states 3 and 5
+count as the stable background, existing cells keep their states. The rule comes from the header
+(`…History` suffix dropped) unless `--rule` is given. `--toml` copies a template with `pattern` and
+`rule` replaced; other keys (e.g. `first-active-range`) are left as they are. Warns when the box
+exceeds barint's 64×64 torus. Output has no `#` lines, since barint's pattern parser doesn't skip them.
+
 ## Limits
 
 Not exhaustive: unknown cells are only those inside the box marked in the input (state 2). Every
