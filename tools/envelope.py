@@ -4,8 +4,8 @@
     python3 tools/envelope.py IN.rle --last-gen N --buffer N [--first-gen N] [--min-dist N] [--rule R]
                               [-o OUT.rle] [--toml TEMPLATE OUT.toml]
 
-IN is a two-state RLE (live cells = active pattern, state 1) or a LifeHistory RLE in barint's
-states. The pattern is run from gen 0 to last-gen. The envelope is every cell that differs from
+IN is a file, - for stdin, or an RLE body in single quotes. It is a two-state RLE (live cells =
+active pattern, state 1) or a LifeHistory RLE in barint's states. The pattern is run from gen 0 to last-gen. The envelope is every cell that differs from
 the stable background (states 3 and 5) in some generation first-gen..last-gen. Unknown cells
 (state 2) are the cells at Chebyshev distance min-dist..buffer from the envelope (min-dist 0 by
 default: the envelope itself included).
@@ -88,7 +88,7 @@ def write_history(cells, rule):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('input', help='RLE file, or - for stdin')
+    ap.add_argument('input', help="RLE file, - for stdin, or an RLE body (quote it: 'o$obo$3o!')")
     ap.add_argument('--first-gen', type=int, default=0, help='first generation of the envelope (default 0)')
     ap.add_argument('--last-gen', type=int, required=True, help='last generation of the envelope')
     ap.add_argument('--buffer', type=int, required=True,
@@ -103,7 +103,15 @@ def main():
     if not 0 <= a.first_gen <= a.last_gen or not 0 <= a.min_dist <= a.buffer:
         sys.exit('need 0 <= first-gen <= last-gen and 0 <= min-dist <= buffer')
 
-    text = sys.stdin.read() if a.input == '-' else open(a.input).read()
+    if a.input == '-':
+        text = sys.stdin.read()
+    elif os.path.isfile(a.input):
+        text = open(a.input).read()
+    elif re.fullmatch(r'[0-9bo.A-F$!\s]+', a.input):
+        text = a.input
+        print(f'inline pattern: {a.input}', file=sys.stderr)
+    else:
+        sys.exit(f'{a.input!r} is neither a file nor an RLE body')
     cells, hdr = read_history(text)
     rule = a.rule or plain_rule(hdr) or 'B3/S23'
     try:

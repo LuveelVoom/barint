@@ -115,7 +115,8 @@ python3 tools/envelope.py IN.rle --last-gen N --buffer N [--first-gen N] [--min-
 Runs the pattern to `--last-gen` and marks as unknown (state 2) every cell within Chebyshev distance
 `--buffer` of the envelope of gens `--first-gen` (default 0) to `--last-gen` (the cells that differ
 from the stable background in any of those gens). `--min-dist` leaves cells closer than that OFF
-(1 = the envelope itself stays clear). IN is a
+(1 = the envelope itself stays clear). IN is a file, `-` for stdin, or an RLE body in single quotes
+(`'o$obo$3o!'`; unquoted, the shell expands `$obo`). It is a
 two-state RLE (live cells become state 1) or a LifeHistory RLE in barint's states; states 3 and 5
 count as the stable background, existing cells keep their states. The rule comes from the header
 (`…History` suffix dropped) unless `--rule` is given. `--toml` copies a template with `pattern` and
