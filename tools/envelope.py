@@ -82,8 +82,7 @@ def write_history(cells, rule):
         rows.append(re.sub(r'(.)\1*', lambda m: (str(len(m.group(0))) if len(m.group(0)) > 1 else '') + m.group(1), row))
     body = re.sub(r'\$+$', '', '$'.join(rows))
     body = re.sub(r'(\$\$+)', lambda m: f'{len(m.group(1))}$', body) + '!'
-    lines = [body[i:i + 70] for i in range(0, len(body), 70)]
-    return f'x = {x1 - x0 + 1}, y = {y1 - y0 + 1}, rule = {history_rule(rule)}\n' + '\n'.join(lines) + '\n'
+    return f'x = {x1 - x0 + 1}, y = {y1 - y0 + 1}, rule = {history_rule(rule)}\n{body}\n'
 
 
 def main():
