@@ -1,3 +1,5 @@
+<p align="center"><img src="barint.png" alt="barint"></p>
+
 # barint
 
 Barrister (Mitchell Riley's catalyst searcher, [mvr/barrister](https://github.com/mvr/barrister),
