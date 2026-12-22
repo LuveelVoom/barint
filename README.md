@@ -24,7 +24,7 @@ file names (`Barrister.cpp` etc.). The full parameter reference is upstream's, i
 | `distinct-results` | `true` | also write `<input>-distinct.rle` (below) |
 | `distinct-by-reaction` | `true` | distinct list: also merge results with the same reaction and different catalysts (step 3 below) |
 | `history-output` | `false` | also write `<input>-distinct-history.rle`: same tiles in `<rule>History`, starting active cells state 1, the rest state 3 |
-| `threads` | `1` | `0` = all cores |
+| `threads` | `0` | `0` = all cores but one |
 | `split-depth` | `10` | depth at which the tree is cut into tasks (the unit of resume) |
 | `dynamic-split` | `true` | hand off branches to idle threads |
 | `max-time` | `0` (none) | seconds; then stops as on Ctrl-C |
@@ -129,12 +129,13 @@ exceeds barint's 64×64 torus. Output has no `#` lines, since barint's pattern p
 
 Not exhaustive: unknown cells are only those inside the box marked in the input (state 2). Every
 other cell is fixed OFF and completions don't reach beyond it, so a catalyst that needs a cell
-outside the box is never found. More in [dev/HANDOFF.md](dev/HANDOFF.md).
+outside the box is never found. If a branch has to be dropped because no cell is left to branch
+on, the run ends with a warning that solutions may be missing. More in [dev/HANDOFF.md](dev/HANDOFF.md).
 
 ## Tests
 
 `bash tests/run.sh` runs the known-answer searches below (about 10 s), checks every
-distinct-results merge by simulation and that 4 threads give the same output as 1 (`tests/distinct_check.py`).
+distinct-results merge by simulation and that 4 threads and the default give the same output as 1 (`tests/distinct_check.py`).
 
 | Input | Rule | Solutions | Distinct |
 |---|---|---|---|

@@ -198,6 +198,8 @@ Fixes:
   `INTDBG=1` in the environment logs the remaining prune points to stderr.
 - Remaining crude prune: a frontier cell whose 3x3 holds active (non-stable) unknowns
   and no stable unknown is still pruned (`PRUNE active-unknown-neighbour`).
+- 2026-12-21: both crude prunes are counted and the run ends with a warning if any fired (0 on 12 inputs).
+  `threads` now defaults to 0, which means all cores but one.
 
 ## barrister-int2: generic still-life solver (2026-11-07)
 

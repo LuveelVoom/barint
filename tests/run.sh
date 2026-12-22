@@ -7,7 +7,7 @@ cp "$here"/*.toml "$here"/*.rle "$tmp"/; cd "$tmp"
 fail=0
 for t in "intB 1 1" "minimal 17 4" "c4ship 1627 42"; do
   set -- $t
-  DISTINCTDBG=1 "$bin" $1.toml > $1.out 2> $1.err
+  DISTINCTDBG=1 "$bin" $1.toml --threads 1 > $1.out 2> $1.err
   n=$(head -1 $1-results.rle | awk '{print $2}'); d=$(head -1 $1-distinct.rle | awk '{print $2}')
   if [ "$n" = "$2" ] && [ "$d" = "$3" ]; then echo "ok   $1: $n solutions, $d distinct"
   else echo "FAIL $1: $n solutions, $d distinct (expected $2, $3)"; fail=1; fi
@@ -19,5 +19,8 @@ for t in minimal c4ship; do
   "$bin" $t.toml --threads 4 > $t.out 2> /dev/null
   if cmp -s $t.out $t.1.out && cmp -s $t-results.rle $t-results.1.rle; then echo "ok   $t: 4 threads = 1 thread"
   else echo "FAIL $t: 4 threads differ from 1"; fail=1; fi
+  "$bin" $t.toml > $t.out 2> /dev/null   # default: all cores but one
+  if cmp -s $t.out $t.1.out && cmp -s $t-results.rle $t-results.1.rle; then echo "ok   $t: default threads = 1 thread"
+  else echo "FAIL $t: default threads differ from 1"; fail=1; fi
 done
 [ $fail = 0 ] && echo "all match"; exit $fail

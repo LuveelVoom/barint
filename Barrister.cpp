@@ -754,6 +754,8 @@ std::pair<unsigned, std::pair<int, int>> SearchState::ChooseBranchCell() const {
   return {0, {-1, -1}};
 }
 
+// Branches dropped because no cell could be chosen to branch on: completions may be lost there.
+static std::atomic<unsigned long> gCrudePrunes{0};
 struct NodeCount { std::atomic<unsigned long> n{0}; ~NodeCount(){ if (getenv("INTDBG")) fprintf(stderr, "nodes %lu\n", n.load());} };
 inline NodeCount gNodes;
 
@@ -974,6 +976,7 @@ void SearchState::SearchStep() {
   auto [i, branchCell] = ChooseBranchCell();
   if (branchCell.first == -1) {
     if (getenv("INTDBG")) std::cerr << "PRUNE no-branch-cell gen " << currentGen << std::endl;
+    gCrudePrunes++;
     return; // INT port: nothing to branch on (prunes; crude)
   }
 
@@ -998,6 +1001,7 @@ void SearchState::SearchStep() {
       return SearchStep();
     }
     if (getenv("INTDBG")) std::cerr << "PRUNE active-unknown-neighbour gen " << currentGen << std::endl;
+    gCrudePrunes++;
     return; // INT port: active unknown nearby, no stable cell to branch on (prunes; crude)
   }
 
@@ -1696,6 +1700,11 @@ static void WriteDistinct(SearchParams &params, std::vector<Solution> &allSoluti
   }
 }
 
+static void WarnCrudePrunes() {
+  if (unsigned long n = gCrudePrunes.load())
+    fprintf(stderr, "warning: %lu branches were dropped with no cell to branch on; solutions may be missing\n", n);
+}
+
 int main(int argc, char *argv[]) {
   std::string input;
   int cliThreads = -1, cliSplit = -1, cliMaxTime = -1;
@@ -1720,7 +1729,7 @@ int main(int argc, char *argv[]) {
   if (cliThreads >= 0) params.threads = cliThreads;
   if (cliSplit >= 0) params.splitDepth = cliSplit;
   if (cliMaxTime >= 0) params.maxTime = cliMaxTime;
-  if (params.threads == 0) params.threads = std::max(1u, std::thread::hardware_concurrency());
+  if (params.threads == 0) params.threads = std::max(2u, std::thread::hardware_concurrency()) - 1;   // all cores but one
   gSplitDepth = params.splitDepth;
   gDynamicSplit = params.dynamicSplit;
   std::string base = input;
@@ -1767,6 +1776,7 @@ int main(int argc, char *argv[]) {
       allSolutions = RunTasks(params, seenRotors, params.threads, resumePath, resume,
                               InputHash(text, params.splitDepth), interrupted);
       if (interrupted) {
+        WarnCrudePrunes();
         WriteResultsFile(params.outputFile, allSolutions, "search interrupted (finished tasks only)");
         WriteDistinct(params, allSolutions, false, "search interrupted");
         fprintf(stderr, "interrupted: %zu solutions from %zu finished tasks written to %s; continue with --resume (%s)\n",
@@ -1774,6 +1784,7 @@ int main(int argc, char *argv[]) {
         return 130;
       }
     }
+    WarnCrudePrunes();
     if (gInterrupted) {
       WriteResultsFile(params.outputFile, allSolutions, "search interrupted");
       fprintf(stderr, "interrupted: %zu solutions written to %s\n", allSolutions.size(), params.outputFile.c_str());
