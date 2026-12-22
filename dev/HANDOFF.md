@@ -247,3 +247,12 @@ cells (like upstream's per-cell options): no fewer nodes on the a5 test (30 s vs
   current node's first 32 branch choices (0 = cell set off first, 1 = the second branch).
 - Search output on stdout unchanged (intA, intB byte-identical to the previous build).
   The previous binary is `Barrister.pre-progress`.
+
+## 2026-12-21: enumerated still lifes as catalyst candidates (tried, not adopted)
+
+- Checks the earlier rejection. All irreducible still lifes of B3/S23-a5 up to 11 cells (141) and 13 cells (736), scored with
+  catgen's own CatForce stage on the a5 seeds, against catgen's 62 catalysts (max-active at least 20 for all). Distinct
+  contact sites, "object unchanged" left out: catgen 176; 11 cells 113 (105 shared); 13 cells 188 (150 shared, 38 new).
+  catgen has 26 sites the 13-cell set lacks. Enumeration takes 3 s, scoring 10 s / 50 s with 3 processes.
+- 13 of the 38 new sites come from one still life, `2o$o2bo$2b2o$b5o$3bobo!`; the next five add 2-4 each.
+- Oscillators and other rules not tried. PGO and -O2 on c4ship: no gain (12.6 / 12.7 G instructions against 12.3).
