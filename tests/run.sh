@@ -13,6 +13,11 @@ for t in "intB 1 1" "minimal 17 4" "c4ship 1627 42"; do
   else echo "FAIL $1: $n solutions, $d distinct (expected $2, $3)"; fail=1; fi
   python3 "$here/distinct_check.py" $1.err > $1.chk 2>&1 || { echo "FAIL $1 merge check:"; cat $1.chk; fail=1; }
 done
+# investigator-output: 3 results, 2 without a still-life completion; 1 pinned one left
+"$bin" pinned.toml > pinned.out 2> pinned.err
+c=$(python3 "$here/pinned_check.py" pinned.toml pinned-distinct-investigator.rle)
+if [ "$c" = "2 results, 1 pinned, 0 wrong" ]; then echo "ok   pinned: $c"
+else echo "FAIL pinned: $c (expected 2 results, 1 pinned, 0 wrong)"; fail=1; fi
 # threads: output must equal the single-threaded run
 for t in minimal c4ship; do
   cp $t.out $t.1.out; cp $t-results.rle $t-results.1.rle

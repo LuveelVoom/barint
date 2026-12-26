@@ -92,6 +92,7 @@ public:
   bool distinctResults;
   bool distinctByReaction;
   bool historyOutput;
+  bool investigatorOutput;
   unsigned threads;
   unsigned splitDepth;
   unsigned maxTime;
@@ -190,6 +191,7 @@ SearchParams SearchParams::FromToml(toml::value &toml) {
   params.distinctResults = toml::find_or(toml, "distinct-results", true);
   params.distinctByReaction = toml::find_or(toml, "distinct-by-reaction", true);
   params.historyOutput = toml::find_or(toml, "history-output", false);
+  params.investigatorOutput = toml::find_or(toml, "investigator-output", false);
   params.threads = toml::find_or(toml, "threads", 0);
   params.splitDepth = toml::find_or(toml, "split-depth", 10);
   params.maxTime = toml::find_or(toml, "max-time", 0);

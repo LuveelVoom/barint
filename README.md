@@ -24,6 +24,7 @@ file names (`Barrister.cpp` etc.). The full parameter reference is upstream's, i
 | `distinct-results` | `true` | also write `<input>-distinct.rle` (below) |
 | `distinct-by-reaction` | `true` | distinct list: also merge results with the same reaction and different catalysts (step 3 below) |
 | `history-output` | `false` | also write `<input>-distinct-history.rle`: same tiles in `<rule>History`, starting active cells state 1, the rest state 3 |
+| `investigator-output` | `false` | also write `<input>-distinct-investigator.rle`: the distinct list with uncompletable results pinned (below) |
 | `threads` | `0` | `0` = all cores but one |
 | `split-depth` | `10` | depth at which the tree is cut into tasks (the unit of resume) |
 | `dynamic-split` | `true` | hand off branches to idle threads |
@@ -64,6 +65,15 @@ Command line: `./barint search.toml [--threads n] [--split-depth n] [--max-time 
   The starting object is the state-1 cells. If it has no period up to 256, or the input has
   stable cells that start OFF (state 4), step 2 is skipped and step 3 uses no shifts or symmetries. Results whose completion failed
   are kept as they are.
+
+- **Pinned results** (`investigator-output`). For results with no still-life completion (stator doesn't fit in the box,
+  or `stabilise-results-timeout`), `<input>-distinct-investigator.rle` holds a version that works in `<rule>Investigator`:
+  the part the search found, undecided cells OFF, and every cell that wouldn't be stable pinned as state 4 (eternal ON) or 5
+  (eternal OFF). Cells the reaction changes are never pinned; where one needs support, the fewest possible undecided cells are
+  turned ON. The file has the same tiles as the distinct list, but pinned results also go through steps 1-3
+  above, so one with the same reaction as a real catalyst is merged into it. Among equal results the
+  fewest pins win, then the fewest cells. Results that can't be pinned are kept as they are and counted in the `#C` line.
+  A pinned result shows the reaction, not that a stator exists. `-distinct.rle` still lists every uncompleted result separately.
 
 ## Catlist generator (`tools/catgen.py`)
 
@@ -136,12 +146,14 @@ on, the run ends with a warning that solutions may be missing. More in [dev/HAND
 
 `bash tests/run.sh` runs the known-answer searches below (about 10 s), checks every
 distinct-results merge by simulation and that 4 threads and the default give the same output as 1 (`tests/distinct_check.py`).
+`tests/pinned_check.py search.toml FILE` steps a `-distinct-investigator.rle` with casim.
 
 | Input | Rule | Solutions | Distinct |
 |---|---|---|---|
 | `tests/intB.toml` | B2i3/S23-c | 1 | 1 |
 | `tests/minimal.toml` | B3/S23 | 17 | 4 |
 | `tests/c4ship.toml` | B2cin3aceiy4cqr5k6eik78/S12-ck3cikqy4-knrtw5aknqr6ac7e8 | 1627 | 42 |
+| `tests/pinned.toml` (`investigator-output`) | B3/S23-a5 | 3 | 2, 1 of them pinned |
 
 `bash tests/catgen_kat.sh` (about 5 s) runs catgen on B3/S23 with glider + pi seeds and compares the
 large catlist with `tests/catgen_life_kat.in`.

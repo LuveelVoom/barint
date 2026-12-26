@@ -1,0 +1,10 @@
+investigator-output = true
+first-active-range = [0, 30]
+active-window-range = [0, 40]
+min-stable-interval = 8
+max-active-cells = 8
+rule = "B3/S23-a5"
+pattern = '''
+x = 0, y = 0, rule = x
+2.A$A.A$.2A2$4.6B$4.6B$4.6B$4.6B$4.6B$4.6B!
+'''

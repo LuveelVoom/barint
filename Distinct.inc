@@ -11,8 +11,11 @@
 //      cells differing from the catalyst (world XOR catalyst) from the first
 //      generation it differs from the unperturbed object to recovery +
 //      min-stable-interval. The smallest catalyst is kept.
-// Only COMPLETED results take part; the others are kept as they are.
+// Only COMPLETED results take part; the others are kept as they are, unless the
+// caller asks for pins (Pinned.inc): then they are pinned first and take part too.
 // Coordinates: x = column, y = bit, both taken into [-32, 32).
+
+#include "Pinned.inc"
 
 typedef std::vector<std::pair<int, int>> CellList;
 
@@ -122,9 +125,10 @@ static DistinctInfo AnalyseStart(const SearchParams &params) {
   return info;
 }
 
-// The stable part with inert pieces removed.
-static CellList NeededPart(const LifeState &world, const LifeState &active, unsigned T) {
-  CellList rest = CentredCells(world & ~active);
+// The stable part with inert pieces removed (pinned OFF cells belong to the pieces;
+// pins of removed pieces are dropped from `pins`).
+static CellList NeededPart(const LifeState &world, const LifeState &active, unsigned T, Pins &pins) {
+  CellList rest = CentredCells((world & ~active) | pins.off);
   std::vector<CellList> pieces;
   std::vector<bool> used(rest.size(), false);
   for (size_t i = 0; i < rest.size(); i++) {
@@ -140,59 +144,32 @@ static CellList NeededPart(const LifeState &world, const LifeState &active, unsi
     pieces.push_back(piece);
   }
   std::vector<LifeState> full{world};
-  for (unsigned g = 0; g < T; g++) { full.push_back(full.back()); full.back().Step(); }
-  LifeState kept = world;
+  for (unsigned g = 0; g < T; g++) { full.push_back(full.back()); full.back().Step(); pins.Apply(full.back()); }
+  const Pins all = pins;
   CellList needed;
   for (auto &piece : pieces) {
     LifeState p = StateOf(piece);
-    LifeState w = world & ~p;
+    LifeState w = world & ~p, on = p & ~all.off;
+    Pins others{all.on & ~p, all.off & ~p};
     bool inert = true;
     for (unsigned g = 1; g <= T && inert; g++) {
       w.Step();
-      inert = (w | p) == full[g];
+      others.Apply(w);
+      inert = (w | on) == full[g];
     }
-    if (!inert)
-      needed.insert(needed.end(), piece.begin(), piece.end());
+    if (!inert) {
+      for (auto &c : CentredCells(on)) needed.push_back(c);
+    } else {
+      pins.on &= ~p;
+      pins.off &= ~p;
+    }
   }
   std::sort(needed.begin(), needed.end());
   return needed;
 }
 
-static CellList CanonicalKey(const CellList &cells, const DistinctInfo &info) {
-  CellList best;
-  bool first = true;
-  for (auto &[t, off] : info.maps) {
-    CellList c;
-    for (auto [x, y] : cells) {
-      auto [tx, ty] = TransformCell(t, x, y);
-      c.push_back({tx + off.first, ty + off.second});
-    }
-    if (info.moving && !c.empty()) {   // shift by whole periods: smallest projection into [0, |d|^2)
-      long dd = (long)info.d.first * info.d.first + (long)info.d.second * info.d.second;
-      long mn = LONG_MAX;
-      for (auto [x, y] : c) mn = std::min(mn, (long)x * info.d.first + (long)y * info.d.second);
-      long k = -(long)std::floor((double)mn / dd);
-      for (auto &p : c) { p.first += k * info.d.first; p.second += k * info.d.second; }
-    }
-    std::sort(c.begin(), c.end());
-    if (first || c < best) { best = c; first = false; }
-  }
-  return best;
-}
-
-// Reaction up to the maps: frames (world XOR catalyst) from the first
-// generation that differs from the unperturbed object to T.
-static std::vector<CellList> ReactionKey(const LifeState &world, const LifeState &cat,
-                                         const LifeState &active, unsigned T, const DistinctInfo &info) {
-  std::vector<CellList> frames;
-  LifeState w = world, o = active;
-  bool started = false;
-  for (unsigned g = 0; g <= T; g++) {
-    LifeState f = w ^ cat;
-    if (!started && !(f == o)) started = true;
-    if (started) frames.push_back(CentredCells(f));
-    w.Step(); o.Step();
-  }
+// A list of cell sets up to the maps (all moved together).
+static std::vector<CellList> CanonicalKey(const std::vector<CellList> &frames, const DistinctInfo &info) {
   std::vector<CellList> best;
   bool first = true;
   for (auto &[t, off] : info.maps) {
@@ -205,7 +182,7 @@ static std::vector<CellList> ReactionKey(const LifeState &world, const LifeState
         p = {tx + off.first, ty + off.second};
         mn = std::min(mn, (long)p.first * info.d.first + (long)p.second * info.d.second);
       }
-    if (info.moving && mn != LONG_MAX) {   // shift by whole periods, as in CanonicalKey
+    if (info.moving && mn != LONG_MAX) {   // shift by whole periods, smallest projection into [0, |d|^2)
       long k = -(long)std::floor((double)mn / dd);
       for (auto &fr : c)
         for (auto &p : fr) { p.first += k * info.d.first; p.second += k * info.d.second; }
@@ -216,33 +193,69 @@ static std::vector<CellList> ReactionKey(const LifeState &world, const LifeState
   return best;
 }
 
-std::vector<Solution> DistinctSolutions(const SearchParams &params, const std::vector<Solution> &solutions, std::string &summary) {
+// Reaction up to the maps: frames (world XOR catalyst) from the first
+// generation that differs from the unperturbed object to T.
+static std::vector<CellList> ReactionKey(const LifeState &world, const LifeState &cat, const LifeState &active,
+                                         unsigned T, const Pins &pins, const DistinctInfo &info) {
+  std::vector<CellList> frames;
+  LifeState w = world, o = active;
+  bool started = false;
+  for (unsigned g = 0; g <= T; g++) {
+    LifeState f = w ^ cat;
+    if (!started && !(f == o)) started = true;
+    if (started) frames.push_back(CentredCells(f));
+    w.Step(); pins.Apply(w); o.Step();
+  }
+  return CanonicalKey(frames, info);
+}
+
+// With outPins, results that aren't still lifes are pinned (Pinned.inc) and take
+// part; *outPins gets the pins of each returned result.
+std::vector<Solution> DistinctSolutions(const SearchParams &params, const std::vector<Solution> &solutions, std::string &summary,
+                                        std::vector<Pins> *outPins = nullptr) {
   DistinctInfo info = AnalyseStart(params);
+  const bool debug = getenv("DISTINCTDBG") && !outPins;
   LifeState active = params.startingState.state & ~params.stable.state;
-  std::map<CellList, size_t> seen;
-  if (getenv("DISTINCTDBG")) {
+  std::map<std::vector<CellList>, size_t> seen;
+  if (debug) {
     fprintf(stderr, "DRULE %s\nDACTIVE", gIntRule.name.c_str());
     for (auto [x, y] : CentredCells(active)) fprintf(stderr, " %d,%d", x, y);
     fprintf(stderr, "\n");
   }
   std::vector<Solution> out;
-  size_t inertDropped = 0;
-  for (auto &s : solutions) {
-    if (s.completionResult != CompletionResult::COMPLETED) { out.push_back(s); continue; }
+  std::vector<Pins> pinsOf;      // parallel to out
+  std::vector<bool> takesPart;   // parallel to out
+  size_t inertDropped = 0, pinnedResults = 0, unpinnable = 0;
+  auto better = [&](const Solution &a, const Pins &pa, const Solution &b, const Pins &pb) {
+    if (pa.Count() != pb.Count()) return pa.Count() < pb.Count();
+    return (a.state & ~active).GetPop() < (b.state & ~active).GetPop();
+  };
+  for (auto &original : solutions) {
+    Solution s = original;
+    Pins pins;
+    bool ok = s.completionResult == CompletionResult::COMPLETED;
+    if (outPins) {
+      ok = IsStillLife(StableBackground(s));
+      if (!ok) {
+        ok = PinSolution(params, s, pins);
+        ok ? pinnedResults++ : unpinnable++;
+      }
+    }
+    if (!ok) { out.push_back(s); pinsOf.push_back({}); takesPart.push_back(false); continue; }
     unsigned T = s.recoveryGen + params.minStableInterval;
-    CellList needed = NeededPart(s.state, active, T);
+    CellList needed = NeededPart(s.state, active, T, pins);
     if (needed.size() < CentredCells(s.state & ~active).size()) inertDropped++;
-    if (getenv("DISTINCTDBG")) {   // where the dropped cells came from
+    if (debug) {   // where the dropped cells came from
       LifeState dropped = (s.state & ~active) & ~StateOf(needed);
-      fprintf(stderr, "DINERT %zu search %u completion %u\n", (size_t)(&s - &solutions[0]),
+      fprintf(stderr, "DINERT %zu search %u completion %u\n", (size_t)(&original - &solutions[0]),
               (dropped & s.stable.state).GetPop(), (dropped & s.completed & ~s.stable.state).GetPop());
     }
-    CellList key = CanonicalKey(needed, info);
+    auto key = CanonicalKey({needed, CentredCells(pins.on), CentredCells(pins.off)}, info);
     Solution r = s;
     r.state = StateOf(needed) | active;
-    if (getenv("DISTINCTDBG")) {
+    if (debug) {
       auto f = seen.find(key);
-      fprintf(stderr, "DCLASS %zu %zu", &s - &solutions[0], f == seen.end() ? out.size() : f->second);
+      fprintf(stderr, "DCLASS %zu %zu", &original - &solutions[0], f == seen.end() ? out.size() : f->second);
       for (auto [x, y] : needed) fprintf(stderr, " %d,%d", x, y);
       fprintf(stderr, "\n");
     }
@@ -250,22 +263,28 @@ std::vector<Solution> DistinctSolutions(const SearchParams &params, const std::v
     if (it == seen.end()) {
       seen[key] = out.size();
       out.push_back(r);
-    } else if (needed.size() < CentredCells(out[it->second].state & ~active).size()) {
+      pinsOf.push_back(pins);
+      takesPart.push_back(true);
+    } else if (better(r, pins, out[it->second], pinsOf[it->second])) {
       out[it->second] = r;   // keep the smallest
+      pinsOf[it->second] = pins;
     }
   }
   size_t afterShape = out.size(), reactionMerged = 0;
   if (params.distinctByReaction) {
     std::vector<Solution> out2;
+    std::vector<Pins> pinsOf2;
     std::map<std::vector<CellList>, size_t> seenR;
-    for (auto &r : out) {
-      if (r.completionResult != CompletionResult::COMPLETED) { out2.push_back(r); continue; }
+    for (size_t i = 0; i < out.size(); i++) {
+      const Solution &r = out[i];
+      const Pins &pins = pinsOf[i];
+      if (!takesPart[i]) { out2.push_back(r); pinsOf2.push_back(pins); continue; }
       LifeState cat = r.state & ~active;
       unsigned T = r.recoveryGen + params.minStableInterval;
-      auto key = ReactionKey(r.state, cat, active, T, info);
+      auto key = ReactionKey(r.state, cat, active, T, pins, info);
       auto it = seenR.find(key);
       size_t cls = it == seenR.end() ? out2.size() : it->second;
-      if (getenv("DISTINCTDBG")) {
+      if (debug) {
         fprintf(stderr, "DREACT %zu", cls);
         for (auto [x, y] : CentredCells(cat)) fprintf(stderr, " %d,%d", x, y);
         fprintf(stderr, " T%u\n", T);
@@ -273,13 +292,17 @@ std::vector<Solution> DistinctSolutions(const SearchParams &params, const std::v
       if (it == seenR.end()) {
         seenR[key] = out2.size();
         out2.push_back(r);
+        pinsOf2.push_back(pins);
       } else {
         reactionMerged++;
-        if (cat.GetPop() < (out2[cls].state & ~active).GetPop())
-          out2[cls] = r;   // keep the smallest catalyst
+        if (better(r, pins, out2[cls], pinsOf2[cls])) {
+          out2[cls] = r;   // keep the smallest catalyst (a real still life before a pinned one)
+          pinsOf2[cls] = pins;
+        }
       }
     }
     out = std::move(out2);
+    pinsOf = std::move(pinsOf2);
   }
   std::ostringstream o;
   o << out.size() << " distinct of " << solutions.size() << " (" << inertDropped
@@ -287,6 +310,13 @@ std::vector<Solution> DistinctSolutions(const SearchParams &params, const std::v
   if (params.distinctByReaction)
     o << ", " << reactionMerged << " of " << afterShape << " merged as the same reaction with another catalyst";
   o << "; " << info.summary << ")";
+  if (outPins) {
+    size_t left = 0;
+    for (auto &p : pinsOf) left += p.Count() > 0;
+    o << "; " << pinnedResults << " results without a still-life completion pinned, " << left << " left after merging";
+    if (unpinnable) o << ", " << unpinnable << " could not be pinned (kept as they are)";
+    *outPins = pinsOf;
+  }
   summary = o.str();
   return out;
 }

@@ -1633,9 +1633,10 @@ static std::string OutputPath(const std::string &results, const std::string &suf
   return path + suffix;
 }
 
-// Same 70x70 tiles, 8 per row, as PrintSummary; starting active cells state 1, the rest state 3.
-static void WriteHistoryFile(const std::string &path, const SearchParams &params, std::vector<Solution> &pats, const std::string &note) {
-  LifeState active = params.startingState.state & ~params.stable.state;
+// Same 70x70 tiles, 8 per row, as PrintSummary, in a multistate rule. stateAt(i, x, y)
+// is the RLE letter of cell (x, y) of result i ('.' = 0, 'A' = 1, ...).
+static void WriteMultistateFile(const std::string &path, const std::string &rule, const std::vector<Solution> &pats,
+                                const std::string &note, const std::function<char(size_t, int, int)> &stateAt) {
   const unsigned spacing = 70;
   std::ostringstream body;
   unsigned rows = (pats.size() + 7) / 8;
@@ -1657,7 +1658,7 @@ static void WriteHistoryFile(const std::string &path, const SearchParams &params
           char c = '.';
           if (idx < pats.size() && i < N && j < 64) {
             int x = (int)i - (int)N / 2, y = (int)j - 32;
-            if (pats[idx].state.GetSafe(x, y)) c = active.GetSafe(x, y) ? 'A' : 'C';
+            c = stateAt(idx, x, y);
           }
           if (c == cur) run++; else { if (run) runs.push_back({cur, run}); cur = c; run = 1; }
         }
@@ -1676,7 +1677,7 @@ static void WriteHistoryFile(const std::string &path, const SearchParams &params
   {
     std::ofstream f(tmp);
     f << "#C " << pats.size() << " solution(s), " << note << "\n";
-    f << "x = 0, y = 0, rule = " << gIntRule.name << "History\n" << body.str();
+    f << "x = 0, y = 0, rule = " << rule << "\n" << body.str();
   }
   std::rename(tmp.c_str(), path.c_str());
 }
@@ -1692,7 +1693,21 @@ static void WriteDistinct(SearchParams &params, std::vector<Solution> &allSoluti
   std::cerr << "distinct: " << note << ", written to " << path << std::endl;
   if (params.historyOutput) {
     std::string hpath = OutputPath(params.outputFile, "-distinct-history.rle");
-    WriteHistoryFile(hpath, params, distinct, note);
+    LifeState active = params.startingState.state & ~params.stable.state;
+    WriteMultistateFile(hpath, gIntRule.name + "History", distinct, note, [&](size_t i, int x, int y) {
+      return !distinct[i].state.GetSafe(x, y) ? '.' : active.GetSafe(x, y) ? 'A' : 'C';
+    });
+  }
+  if (params.investigatorOutput) {
+    std::string inote;
+    std::vector<Pins> pins;
+    auto pinned = DistinctSolutions(params, allSolutions, inote, &pins);
+    inote += ", " + state;
+    std::string ipath = OutputPath(params.outputFile, "-distinct-investigator.rle");
+    WriteMultistateFile(ipath, gIntRule.name + "Investigator", pinned, inote, [&](size_t i, int x, int y) {
+      return pins[i].on.GetSafe(x, y) ? 'D' : pins[i].off.GetSafe(x, y) ? 'E' : pinned[i].state.GetSafe(x, y) ? 'A' : '.';
+    });
+    std::cerr << "investigator: " << inote << ", written to " << ipath << std::endl;
   }
   if (print && params.printSummary) {
     std::cout << "Distinct solutions: " << note << std::endl;

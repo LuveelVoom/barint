@@ -6,6 +6,26 @@ names kept), `tests/` (was `tests-int/`), `work/`, binary `barint`. Dropped from
 in history): `barrister-int/` (first port), `LifeStableState.life.hpp.orig`, `.gitmodules`.
 The old folder in life-misc is still there (a stopped job from 10 Nov runs its binary).
 
+## 2026-12-26: `investigator-output` (pinned results)
+
+- `Pinned.inc`, used by `DistinctSolutions` when it is given `outPins`; writes `<input>-distinct-investigator.rle`. States
+  from Golly's superalgo.cpp: 4 and 5 never change and count as plain ON / OFF. Search, stdout and the other
+  files are unchanged with the option on or off.
+- Pinnable = cells whose known values over gens 0..recovery + min-stable-interval (three-valued rerun of the search's
+  evolution) never differ from the pinned value. Each pinned result is re-simulated against that rerun before it is accepted.
+- B3/S23-a5 glider search (13x10 box, 585 results, 61 without a completion): -distinct.rle 71, investigator list 11, 1 of them
+  pinned. The other 60 failures are the reactions of completed results: the ordinary distinct list never merges
+  uncompleted results. c4ship: 42 = 36 + 6 uncompleted; investigator list 36.
+- Checks: 1621 completed c4ship results and 17 of minimal, pinned as if uncompleted: same world XOR catalyst as the
+  completed version in every generation. All completions made to time out (`stabilise-results-timeout = 0`): same distinct counts
+  as the completed runs on minimal, c4ship (36), two Life boxes, two non-isotropic MAP boxes (Life + N-only S1). Output files
+  stepped with lifeweb's Investigator (9 files) and casim + pins (`tests/pinned_check.py`): all recover.
+- Extra ON cells were never needed in those runs (not counted on the glider search). Forcing the case (no pins next to
+  active cells): 2 of minimal's 17 needed one cell, and the output recovers.
+- A resume file from the previous build works with this one (same output).
+- Not checked: the files in Golly itself; state 4 inputs; metasearch.
+- Not done: merging uncompleted results in `-distinct.rle`; retrying the completion with cells outside the box.
+
 ## 2026-12-06: distinct-by-reaction; transition branching tried and shelved
 
 - Cause of the many still-life variants: the INT port branches on the value of one unknown still-life cell
