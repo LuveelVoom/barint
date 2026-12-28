@@ -11,7 +11,7 @@ make
 ./barint search.toml
 ```
 
-Apple clang++; toml11 is included as a plain copy in `toml/`. The search source keeps upstream's
+clang++ on macOS or Linux; toml11 is included as a plain copy in `toml/`. The search source keeps upstream's
 file names (`Barrister.cpp` etc.). The full parameter reference is upstream's, in
 [README-upstream.md](README-upstream.md); input format and pattern states are unchanged.
 

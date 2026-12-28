@@ -1,7 +1,13 @@
 CC = clang++
 CFLAGS = -std=c++20 -Wall -Wextra -pedantic -O3 -DNDEBUG -march=native -mtune=native -flto -fno-stack-protector -fomit-frame-pointer
 # CFLAGS = -std=c++20 -Og -g3 -DDEBUG -Wall -Wextra -pedantic
+ifeq ($(shell uname -s),Darwin)
+# 16 MB stack for the main thread (Apple ld only; worker threads set their own)
 LDFLAGS = -Wl,-stack_size -Wl,0x1000000
+else
+# Elsewhere the main thread's stack follows `ulimit -s`
+LDFLAGS = -pthread
+endif
 
 # CC = /usr/local/opt/llvm/bin/clang++
 # LDFLAGS=-L/usr/local/opt/llvm/lib/c++ -Wl,-rpath,/usr/local/opt/llvm/lib/c++
