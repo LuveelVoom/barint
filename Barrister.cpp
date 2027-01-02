@@ -162,6 +162,10 @@ public:
 
   LifeState everActive;
 
+  // max-active-trail: what earlier generations add to the trail of the generation
+  // after the frontier state, and of the generation being looked at.
+  unsigned trailCarry = 0, lookaheadCarry = 0;
+
   LifeCountdown<maxCellActiveWindowGens> activeTimer;
   LifeCountdown<maxCellActiveStreakGens> streakTimer;
 
@@ -228,6 +232,79 @@ public:
   void SanityCheck();
 };
 
+// 2x2 windows containing at least one cell of `a`, each marked at its NW cell.
+static LifeState Footprint(LifeState a) {
+  LifeState h = a | a.Moved(-1, 0);
+  return h | h.Moved(0, -1);
+}
+
+// Cells that would raise the footprint `f` by more than `room` windows if active.
+static LifeState FootprintForced(LifeState f, unsigned room) {
+  if (room >= 4)
+    return LifeState();
+  // the four windows containing a cell have NW cells at offsets 0/-1, 0/-1
+  LifeState a = f, b = f.Moved(1, 0), c = f.Moved(0, 1), d = f.Moved(1, 1);
+  LifeState all = a & b & c & d;
+  LifeState three = (a & b & (c | d)) | (c & d & (a | b));
+  LifeState two = (a & b) | (c & d) | ((a | b) & (c | d));
+  LifeState one = a | b | c | d;
+  switch (room) {
+  case 0: return ~all;
+  case 1: return ~three;
+  case 2: return ~two;
+  default: return ~one;
+  }
+}
+
+// max-active-trail: trail(g) = windows(g) + floor(3/4 trail(g-1)), where windows
+// counts the 2x3 and 3x2 windows containing at least one active cell.
+struct TrailWindows {
+  LifeState wide, tall; // touched 3x2 / 2x3 windows, each marked at its NW cell
+
+  explicit TrailWindows(LifeState a) {
+    LifeState h = a | a.Moved(-1, 0);
+    LifeState v = h | h.Moved(0, -1); // 2x2
+    wide = v | v.Moved(-1, 0);
+    tall = v | v.Moved(0, -1);
+  }
+
+  unsigned Count() const { return wide.GetPop() + tall.GetPop(); }
+
+  // Cells that would add more than `room` windows if active.
+  LifeState Forced(unsigned room) const {
+    if (room >= 12)
+      return LifeState();
+    LifeState count[4]; // bit-sliced number of untouched windows around each cell
+    auto add = [&](LifeState touched, int w, int h) {
+      for (int x = 0; x < w; x++)
+        for (int y = 0; y < h; y++) {
+          LifeState carry = ~touched.Moved(x, y);
+          for (auto &c : count) {
+            LifeState next = c & carry;
+            c = c ^ carry;
+            carry = next;
+          }
+        }
+    };
+    add(wide, 3, 2);
+    add(tall, 2, 3);
+    LifeState more, equal = ~LifeState();
+    for (int k = 3; k >= 0; k--) {
+      if (room >> k & 1) {
+        equal &= count[k];
+      } else {
+        more |= equal & count[k];
+        equal &= ~count[k];
+      }
+    }
+    return more;
+  }
+};
+
+static unsigned NextCarry(unsigned carry, const LifeState &active) {
+  return (carry + TrailWindows(active).Count()) * 3 / 4;
+}
+
 LifeState SearchState::ForcedInactiveCells(
     const FrontierGeneration &gen,
     const LifeState &everActive,
@@ -249,6 +326,22 @@ LifeState SearchState::ForcedInactiveCells(
 
   if (params->maxActiveCells != -1 && activePop == (unsigned)params->maxActiveCells)
     result |= ~gen.active; // Or maybe just return
+
+  if (params->maxActiveFootprint != -1) {
+    LifeState f = Footprint(gen.active);
+    unsigned pop = f.GetPop();
+    if (pop > (unsigned)params->maxActiveFootprint)
+      return ~LifeState();
+    result |= FootprintForced(f, params->maxActiveFootprint - pop);
+  }
+
+  if (params->maxActiveTrail != -1) {
+    TrailWindows windows(gen.active);
+    unsigned trail = lookaheadCarry + windows.Count();
+    if (trail > (unsigned)params->maxActiveTrail)
+      return ~LifeState();
+    result |= windows.Forced(params->maxActiveTrail - trail);
+  }
 
   if (params->activeBounds.first != -1 && activePop > 0) {
     result |= ~gen.active.BufferAround(params->activeBounds);
@@ -480,6 +573,7 @@ std::tuple<bool, bool> SearchState::PopulateFrontier() {
   frontier.state.TransferStable(stable);
 
   LifeUnknownState lookahead = frontier.state;
+  lookaheadCarry = trailCarry;
   unsigned gen = currentGen;
 
   auto lookaheadActiveTimer = activeTimer;
@@ -497,6 +591,9 @@ std::tuple<bool, bool> SearchState::PopulateFrontier() {
     bool updateresult = UpdateActive(generation, lookaheadActiveTimer, lookaheadStreakTimer);
     if (!updateresult)
       return {false, false};
+
+    if (params->maxActiveTrail != -1)
+      lookaheadCarry = NextCarry(lookaheadCarry, generation.active);
 
     if (params->maxCellActiveWindowGens != -1) {
       lookaheadActiveTimer.Start(generation.active);
@@ -549,6 +646,7 @@ bool SearchState::UpdateFrontierStrip(unsigned column) {
   frontier.next.unknown.SetStrip<4>(column, stripUnknown);
   frontier.next.unknownStable.SetStrip<4>(column, stripUnknownStable);
 
+  lookaheadCarry = trailCarry;
   bool updateresult = UpdateActive(frontier, activeTimer, streakTimer);
   if (!updateresult)
     return false;
@@ -571,6 +669,9 @@ std::pair<bool, bool> SearchState::TryAdvance() {
 
     LifeState active = frontier.state.ActiveComparedTo(stable) & stable.dead0 & ~params->exempt;
     everActive |= active;
+
+    if (params->maxActiveTrail != -1)
+      trailCarry = NextCarry(trailCarry, active);
 
     if (params->maxCellActiveWindowGens != -1) {
       activeTimer.Start(active);
@@ -704,6 +805,7 @@ bool SearchState::RefineFrontier() {
   frontier.state.TransferStable(stable);
   frontier.next.TransferStable(stable);
 
+  lookaheadCarry = trailCarry;
   bool updateresult = UpdateActive(frontier, activeTimer, streakTimer);
   if (!updateresult) {
     return false;

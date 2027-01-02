@@ -20,6 +20,8 @@ file names (`Barrister.cpp` etc.). The full parameter reference is upstream's, i
 | Key | Default | |
 |---|---|---|
 | `rule` | `"B3/S23"` | Hensel INT, B/S, or `MAP…` |
+| `max-active-footprint` | `-1` (none) | maximum number of 2×2 windows containing an active cell, in any generation |
+| `max-active-trail` | `-1` (none) | maximum, in any generation, of (number of 2×3 and 3×2 windows containing an active cell) + ¾ of the previous generation's value, rounded down |
 | `output-file` | `<input>-results.rle` | all solutions, one per 70×70 tile, 8 per row |
 | `distinct-results` | `true` | also write `<input>-distinct.rle` (below) |
 | `distinct-by-reaction` | `true` | distinct list: also merge results with the same reaction and different catalysts (step 3 below) |
@@ -36,6 +38,11 @@ Command line: `./barint search.toml [--threads n] [--split-depth n] [--max-time 
 
 - stderr gets a progress line every 10 s. The results file is rewritten at most every 10 s and at
   the end.
+- **Active limits.** `max-active-cells`, `max-active-footprint` and `max-active-trail` can be used alone or together (a result
+  must then fit all of them). Each is exhaustive for its own limit but admits different results. Limits of about equal cost
+  (medians over 42 searches in four rules): cells 6, footprint 16, trail 100; cells 7, footprint 19, trail 125. At the lowest
+  limit that finds a given reaction, footprint took about half the nodes of cells, and trail a little over half the nodes of
+  footprint. Long reactions (the Snark) favour `max-active-cells`.
 - **Tasks and threads.** The tree is walked to `split-depth`; each node there is a task, run on
   `threads` threads. While a thread is idle, a busy one hands off the second branch of the node
   it is about to split and takes it back if nobody started it (`dynamic-split`, default true).

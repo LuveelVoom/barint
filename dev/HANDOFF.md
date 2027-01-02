@@ -6,6 +6,41 @@ names kept), `tests/` (was `tests-int/`), `work/`, binary `barint`. Dropped from
 in history): `barrister-int/` (first port), `LifeStableState.life.hpp.orig`, `.gitmodules`.
 The old folder in life-misc is still there (a stopped job from 10 Nov runs its binary).
 
+## 2027-01-01: active limits `max-active-footprint` and `max-active-trail`
+
+- In the source, README and `tests/run.sh`. Defaults off, output then
+  byte-identical to 5d1b401 (intB, minimal, c4ship).
+- Goucher's Silk heuristic: limit the number of 2x2 windows containing an active cell instead of the active cells. Option
+  `max-active-footprint` (default off), applied in `ForcedInactiveCells`; near the limit, cells that would exceed it are forced inactive.
+  Same kind of limit as `max-active-cells`: complete for its own limit, but a different set of results.
+- Nodes at the lowest limit that finds the known result (A = active cells, F = footprint, 1 thread unless noted):
+  q4i beehive lane 6 (`work/gcoll/hits`): A17 4.09M (43.6 s), F33 185k (2.1 s). q4i block -2, all 13 reactions: A8 75k, F22 49k.
+  HighLife block -2: A6 6.7k, F18 6.1k. MAP glider box: A9 654k, F22 421k. Snark control: A12 3.25M, F34 9.15M (worse).
+- Wide sample (6 objects x 2 windows x 3 rules, 9 s per step), nodes to get all restored reactions of a search: 27 searches, F cheaper
+  in 17, geomean 1.54x (0.27-4.47x). Peak A 8-9: 5 of 5, 3.9x. Few large cases, so the trend with size is weak evidence.
+- Both limits together at the known thresholds: Snark 2.94M, beehive 185k, block 33k, MAP 361k (never more than the better one alone).
+- Cost per node about 6% higher. Typical footprint is 2-3x the active cells; 2 footprint steps cost about as much as 1 active-cell step.
+- Checks: footprint and forced cells against brute force (70200 cases); no restored reaction missing from any run whose limit admits it
+  (2112); tests identical with the option off.
+- Seen on the way, old behaviour: a result whose region is not restored ("INT check ... =NO") can have a recorded peak below the limit
+  needed to find it (b-heptomino next to the window: found at A5, not A4, recorded peak 4).
+- Trail: trail(g) = (2x3 + 3x2 windows touched) + floor(3/4 trail(g-1)). Chosen from a screen on B3/S23 + B2n3/S23-q (21 searches), checked
+  on held-out B3/S23-a5 + Life-like MAP (19). Nodes at a reaction's own threshold, log-interpolated, geomean per search:
+  footprint / trail 1.65 tuning, 1.77 held out (better in 19/21, 18/19). Both sets, thresholds inside both ladders, 40 searches: cells / footprint
+  1.97 (better in 37), footprint / trail 1.77 (36), cells / trail 3.5 (38). The 27-search figure above ran even footprint limits only.
+- Other metrics, footprint / metric on the tuning set (worst search): 1x2+2x1 windows 1.10 (0.67), cells + 2x2 0.99, 3x3 1.19 (0.93), 2x3+3x2 1.17
+  (1.01), sum of cells 1.17 (0.30), sum of 2x2 1.63 (0.35), sum of 2x3+3x2 1.77 (0.34), decay 0.5 1.48 (1.00), 0.9 1.64 (0.53), 0.75 on 2x2 1.33 (0.92).
+  Plain sums are better on short reactions and bad on long ones, hence the decay.
+- Hard cases, nodes: beehive lane 6 trail 228: 38k (sum of 2x2: 16k). Snark trail 288: 20.0M, sums not finished at 3.2-4.3M.
+- Time per node, one search: cells 6.1 us, footprint 6.5, trail 7.2.
+- Prepass to pick the limit, rejected: the cheapest reaction's winner (cells or footprint) was the dearest one's in 17 of 24 searches, and following it
+  costs the same as always using footprint (1.19x the better choice on average). Equal-cost limits hardly vary, so they don't predict either.
+- Old quirk, not changed: the 6-generation lookahead can prune on a second hit that comes just after `min-stable-interval`, so a result
+  that fits a tight limit can be missing (b-heptomino + beehive, 2 active cells, second hit at gen 21: not found at `max-active-cells` 2, found at 3).
+- `RefineFrontier` is never reached in this port (every branch clears `frontierCells`).
+- Scripts: `dev/limits/` (written for the scratchpad, paths need adjusting; they used a prototype with generic `x-windows` keys).
+- Not done: catgen ladder in footprint or trail steps; rerunning the empty collisions of `work/gcoll` / `work/highlife`.
+
 ## 2026-12-26: `investigator-output` (pinned results)
 
 - `Pinned.inc`, used by `DistinctSolutions` when it is given `outPins`; writes `<input>-distinct-investigator.rle`. States

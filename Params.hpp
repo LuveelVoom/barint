@@ -37,6 +37,8 @@ public:
   // std::pair<unsigned, unsigned> stableBounds;
 
   int maxActiveCells;
+  int maxActiveFootprint;
+  int maxActiveTrail;
   int maxComponentActiveCells;
   std::pair<int, int> activeBounds;
 
@@ -130,6 +132,8 @@ SearchParams SearchParams::FromToml(toml::value &toml) {
   params.minStableInterval = toml::find_or(toml, "min-stable-interval", 4);
 
   params.maxActiveCells = toml::find_or(toml, "max-active-cells", -1);
+  params.maxActiveFootprint = toml::find_or(toml, "max-active-footprint", -1);
+  params.maxActiveTrail = toml::find_or(toml, "max-active-trail", -1);
   params.maxComponentActiveCells = toml::find_or(toml, "max-component-active-cells", -1);
   std::vector<int> activeBounds = toml::find_or<std::vector<int>>(toml, "active-bounds", {-1, -1});
   params.activeBounds.first = activeBounds[0];

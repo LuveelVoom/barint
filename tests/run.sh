@@ -13,6 +13,15 @@ for t in "intB 1 1" "minimal 17 4" "c4ship 1627 42"; do
   else echo "FAIL $1: $n solutions, $d distinct (expected $2, $3)"; fail=1; fi
   python3 "$here/distinct_check.py" $1.err > $1.chk 2>&1 || { echo "FAIL $1 merge check:"; cat $1.chk; fail=1; }
 done
+# the other active limits alone, on minimal: limit, distinct results (4 = all of them)
+for t in "footprint 13 3" "footprint 14 4" "trail 70 1" "trail 76 4"; do
+  set -- $t
+  sed "s/^max-active-cells.*/max-active-$1 = $2/" minimal.toml > $1$2.toml
+  "$bin" $1$2.toml --threads 1 > /dev/null 2>&1
+  d=$(head -1 $1$2-distinct.rle | awk '{print $2}')
+  if [ "$d" = "$3" ]; then echo "ok   $1 $2: $d distinct"
+  else echo "FAIL $1 $2: $d distinct (expected $3)"; fail=1; fi
+done
 # investigator-output: 3 results, 2 without a still-life completion; 1 pinned one left
 "$bin" pinned.toml > pinned.out 2> pinned.err
 c=$(python3 "$here/pinned_check.py" pinned.toml pinned-distinct-investigator.rle)
