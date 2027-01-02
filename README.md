@@ -22,6 +22,8 @@ file names (`Barrister.cpp` etc.). The full parameter reference is upstream's, i
 | `rule` | `"B3/S23"` | Hensel INT, B/S, or `MAP…` |
 | `max-active-footprint` | `-1` (none) | maximum number of 2×2 windows containing an active cell, in any generation |
 | `max-active-trail` | `-1` (none) | maximum, in any generation, of (number of 2×3 and 3×2 windows containing an active cell) + ¾ of the previous generation's value, rounded down |
+| `symmetry` | `"C1"` | only symmetric catalysts, for a symmetric start: `C2`, `C4`, `D2\|`, `D2-`, `D2\`, `D2/`, `D4+`, `D4x`, `D8` (below) |
+| `symmetry-center` | middle of the drawing | `[x, y]`, whole or half |
 | `output-file` | `<input>-results.rle` | all solutions, one per 70×70 tile, 8 per row |
 | `distinct-results` | `true` | also write `<input>-distinct.rle` (below) |
 | `distinct-by-reaction` | `true` | distinct list: also merge results with the same reaction and different catalysts (step 3 below) |
@@ -43,6 +45,15 @@ Command line: `./barint search.toml [--threads n] [--split-depth n] [--max-time 
   (medians over 42 searches in four rules): cells 6, footprint 16, trail 100; cells 7, footprint 19, trail 125. At the lowest
   limit that finds a given reaction, footprint took about half the nodes of cells, and trail a little over half the nodes of
   footprint. Long reactions (the Snark) favour `max-active-cells`.
+- **Symmetric searches.** `symmetry = 'C2'` (single quotes, because of `D2\`) searches only for catalysts with that symmetry. The
+  whole input (active cells, unknown region, given stable cells) must have it too, and so must the rule.
+  - Without `symmetry-center`, the input must be drawn in full, and the centre or axis is the middle of its bounding box.
+  - With `symmetry-center = [x, y]`, images of everything drawn are added, so one copy is enough. Coordinates are those of the
+    pattern, top left cell `[0, 0]`; `.5` puts the axis between two cells. `C4`, `D4x`, `D8` and the diagonal `D2`s need both
+    whole or both half. For a `D2` only the position across the axis matters.
+  - The symmetry holds generation by generation: a glider on the axis of `D2\` is only glide-symmetric and is refused.
+  - Limits such as `max-active-cells` count all copies together, so `C2` needs twice the limit of one side.
+  - Unless `pattern-center` is set, the centre is placed in the middle of the result tiles.
 - **Tasks and threads.** The tree is walked to `split-depth`; each node there is a task, run on
   `threads` threads. While a thread is idle, a busy one hands off the second branch of the node
   it is about to split and takes it back if nobody started it (`dynamic-split`, default true).

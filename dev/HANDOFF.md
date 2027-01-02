@@ -6,6 +6,26 @@ names kept), `tests/` (was `tests-int/`), `work/`, binary `barint`. Dropped from
 in history): `barrister-int/` (first port), `LifeStableState.life.hpp.orig`, `.gitmodules`.
 The old folder in life-misc is still there (a stopped job from 10 Nov runs its binary).
 
+## 2027-01-01: symmetric searches (`symmetry`, `symmetry-center`)
+
+- `Symmetry.hpp` (`gSym`): orbits of the 64x64 torus under the group, set up in `ApplySymmetry` (Params.hpp). Start, unknown region and rule
+  symmetric, so every generation is; the search only has to keep the catalyst symmetric. `LifeStableState::SetOn/SetOff(cell)` set the whole
+  orbit, `SetForced` and `TestUnknowns` handle each orbit once, and 3x3 windows near an axis use tables that skip windows whose tied cells differ.
+  `max-active-cells` and `max-ever-active-cells` also force off cells whose whole orbit would not fit. Footprint and trail limits don't do that
+  (weaker pruning, same results). `TransformCell` and `RuleHasSymmetry` moved there from `Distinct.inc`.
+- Checks (`tests/sym_check.py`, `sym_brute.cpp`; 900 cases in `run.sh`): 7000 random starts with 9-17 free orbits, all nine symmetries, odd and even centres,
+  B3/S23, B2n3/S23-q and MAPs with only the tested symmetry: 482 catalysts by brute force, none missed, no invalid result. A build with the orbit
+  limit off by one fails it. Option off: intB, minimal, c4ship byte-identical to 5840e62. 4 threads = 1 thread on three symmetric searches.
+- Two R-pentominoes, a 6x7 box each, total limit 8: 3.16M nodes / 21.5 s without, 4.3k / 0.2 s with C2 (D2| the same). Limit 16 (8 per side): 21.9k nodes.
+- Upstream's `sym-hack` branch (2024, unmerged) does something else: one object, and C2 tried at every offset once the copies would touch.
+  Not ported. Not done either: a list of offsets, catalysts symmetric under glide (moving start), asymmetric completion of a symmetric
+  result (reported as uncompletable), merging distinct results over the symmetries of a start without a period.
+- Only run, not checked against anything: `report-oscillators` and metasearch with a symmetry (one small D2| input each).
+- Old quirks seen, not changed, both only add results: `TryAdvance` doesn't recheck limits, so results can exceed `max-active-cells` (without symmetry 3 of
+  2390, e.g. 10 at limit 8); the constructor ignores `TryAdvance`'s result, so a first contact one generation after `first-active-range` can get through
+  (seen once, with symmetry). `max-ever-active-cells` is only tested with `==`, so it is skipped when several
+  cells become active at once: minimal at limit 5 gives 10 of 12 results with 9 ever-active cells. Symmetric searches test it with `>`.
+
 ## 2027-01-01: active limits `max-active-footprint` and `max-active-trail`
 
 - In the source, README and `tests/run.sh`. Defaults off, output then

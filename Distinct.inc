@@ -32,12 +32,6 @@ static LifeState StateOf(const CellList &cells) {
     s.Set((x + 64) & 63, (y + 64) & 63);
   return s;
 }
-static std::pair<int, int> TransformCell(int t, int x, int y) {
-  switch (t) {
-  case 0: return {x, y};   case 1: return {-x, y};  case 2: return {x, -y};  case 3: return {-x, -y};
-  case 4: return {y, x};   case 5: return {-y, x};  case 6: return {y, -x};  default: return {-y, -x};
-  }
-}
 // Shape up to translation: cells moved so the bounding box starts at (0, 0).
 static std::pair<CellList, std::pair<int, int>> Normalised(CellList c) {
   int mx = INT32_MAX, my = INT32_MAX;
@@ -46,26 +40,6 @@ static std::pair<CellList, std::pair<int, int>> Normalised(CellList c) {
   std::sort(c.begin(), c.end());
   return {c, {mx, my}};
 }
-// Is transform t a symmetry of the rule table? (index bits as in IntIndex9)
-static bool RuleHasSymmetry(int t) {
-  static const int ox[8] = {1, 0, -1, 1, -1, 1, 0, -1}, oy[8] = {1, 1, 1, 0, 0, -1, -1, -1};
-  // bit b (0..7) is the neighbour at (ox[b], oy[b]); bit 8 the centre
-  int perm[8];
-  for (int b = 0; b < 8; b++) {
-    auto [tx, ty] = TransformCell(t, ox[b], oy[b]);
-    for (int c = 0; c < 8; c++)
-      if (ox[c] == tx && oy[c] == ty) perm[b] = c;
-  }
-  for (unsigned idx = 0; idx < 512; idx++) {
-    unsigned tidx = idx & 256;
-    for (int b = 0; b < 8; b++)
-      if (idx & (1u << b)) tidx |= 1u << perm[b];
-    if (gIntRule.next[idx] != gIntRule.next[tidx])
-      return false;
-  }
-  return true;
-}
-
 struct DistinctInfo {
   bool moving = false;            // starting object is a spaceship
   unsigned period = 0;            // 0: no period found (no shifts, no phase-shifted mirrors)

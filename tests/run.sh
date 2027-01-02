@@ -5,7 +5,7 @@ bin="$(cd "$(dirname "${1:-$here/../barint}")" && pwd)/$(basename "${1:-barint}"
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 cp "$here"/*.toml "$here"/*.rle "$tmp"/; cd "$tmp"
 fail=0
-for t in "intB 1 1" "minimal 17 4" "c4ship 1627 42"; do
+for t in "intB 1 1" "minimal 17 4" "c4ship 1627 42" "symC2 2 2"; do
   set -- $t
   DISTINCTDBG=1 "$bin" $1.toml --threads 1 > $1.out 2> $1.err
   n=$(head -1 $1-results.rle | awk '{print $2}'); d=$(head -1 $1-distinct.rle | awk '{print $2}')
@@ -27,6 +27,10 @@ done
 c=$(python3 "$here/pinned_check.py" pinned.toml pinned-distinct-investigator.rle)
 if [ "$c" = "2 results, 1 pinned, 0 wrong" ]; then echo "ok   pinned: $c"
 else echo "FAIL pinned: $c (expected 2 results, 1 pinned, 0 wrong)"; fail=1; fi
+# symmetric searches against brute force, random small cases in all nine symmetries
+if clang++ -std=c++20 -O3 -o sym_brute "$here/sym_brute.cpp" && python3 "$here/sym_check.py" "$bin" ./sym_brute 900 symcases > sym.chk 2>&1
+then echo "ok   symmetry: $(tail -1 sym.chk)"
+else echo "FAIL symmetry:"; grep FAIL sym.chk; fail=1; fi
 # threads: output must equal the single-threaded run
 for t in minimal c4ship; do
   cp $t.out $t.1.out; cp $t-results.rle $t-results.1.rle

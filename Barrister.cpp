@@ -326,6 +326,8 @@ LifeState SearchState::ForcedInactiveCells(
 
   if (params->maxActiveCells != -1 && activePop == (unsigned)params->maxActiveCells)
     result |= ~gen.active; // Or maybe just return
+  if (gSym.on && params->maxActiveCells != -1 && params->maxActiveCells - activePop < 8)
+    result |= ~gen.active & gSym.largerOrbit[params->maxActiveCells - activePop];
 
   if (params->maxActiveFootprint != -1) {
     LifeState f = Footprint(gen.active);
@@ -349,6 +351,13 @@ LifeState SearchState::ForcedInactiveCells(
 
   if (params->maxEverActiveCells != -1 && everActive.GetPop() == (unsigned)params->maxEverActiveCells) {
     result |= ~everActive; // Or maybe just return
+  }
+  if (gSym.on && params->maxEverActiveCells != -1) {   // orbits can step over the limit
+    unsigned pop = everActive.GetPop(), limit = params->maxEverActiveCells;
+    if (pop > limit)
+      return ~LifeState();
+    if (limit - pop < 8)
+      result |= ~everActive & gSym.largerOrbit[limit - pop];
   }
 
   if (params->everActiveBounds.first != -1) {
@@ -487,8 +496,15 @@ bool SearchState::UpdateActive(FrontierGeneration &generation,
 std::pair<bool, bool> SearchState::SetForced(FrontierGeneration &generation) {
   bool anyChanges = false;
   LifeState remainingCells = generation.frontierCells;
+  // In a symmetric search each orbit is handled once, and transitions are set for all of it.
+  auto forOrbit = [](std::pair<int, int> cell, auto f) {
+    if (gSym.on)
+      for (auto &c : gSym.Orbit(cell)) f(c);
+    else
+      f(cell);
+  };
   for (auto cell = remainingCells.FirstOn(); cell != std::make_pair(-1, -1);
-       remainingCells.Erase(cell), cell = remainingCells.FirstOn()) {
+       forOrbit(cell, [&](auto c) { remainingCells.Erase(c); }), cell = remainingCells.FirstOn()) {
 
     generation.state.TransferStable(stable);
     generation.next.TransferStable(stable);
@@ -520,6 +536,7 @@ std::pair<bool, bool> SearchState::SetForced(FrontierGeneration &generation) {
     bool anyAssignment = false;
     Transition realised = Transition::IMPOSSIBLE;
     unsigned sub = 0;
+    const bool *tiesOk = gSym.on ? gSym.TiesAt(x, y).ok.data() : nullptr;
     while (true) {
       unsigned xbits = on9 | sub;
       unsigned prev = (xbits >> 8) & 1, next = gIntRule.next[xbits];
@@ -527,7 +544,7 @@ std::pair<bool, bool> SearchState::SetForced(FrontierGeneration &generation) {
       bool ok = false;
       for (Transition t : {Transition::OFF_TO_OFF, Transition::OFF_TO_ON, Transition::ON_TO_OFF,
                            Transition::ON_TO_ON, Transition::STABLE_TO_STABLE}) {
-        if ((allowedTransitions & t) != t) continue;
+        if ((allowedTransitions & t) != t || (tiesOk && !tiesOk[xbits])) continue;
         int want = pairOf(t);
         bool match = want >= 0 ? want == pr : prev == next;
         if (match) { ok = true; realised |= t; }
@@ -558,9 +575,13 @@ std::pair<bool, bool> SearchState::SetForced(FrontierGeneration &generation) {
     if (TransitionIsSingleton(allowedTransitions)) {
       auto transition = allowedTransitions;
       generation.SetTransition(cell, transition);
-      generation.frontierCells.Erase(cell);
-      if (generation.state.TransitionIsActive(cell, transition))
-        everActive.Set(cell);
+      bool isActive = generation.state.TransitionIsActive(cell, transition);
+      forOrbit(cell, [&](auto c) {
+        generation.SetTransition(c, transition);
+        generation.frontierCells.Erase(c);
+      });
+      if (isActive)
+        forOrbit(cell, [&](auto c) { everActive.Set(c); });
     }
   }
 

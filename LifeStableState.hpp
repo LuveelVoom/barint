@@ -22,6 +22,7 @@
 #include "LifeAPI.h"
 #include "Parsing.hpp"
 #include "LifeHistoryState.hpp"
+#include "Symmetry.hpp"
 
 struct PropagateResult {
   bool consistent;
@@ -62,8 +63,17 @@ public:
 
   void SetOn(const LifeState &which) { state |= which; unknown &= ~which; dirty |= which; UpdateZOI(); }
   void SetOff(const LifeState &which) { state &= ~which; unknown &= ~which; dirty |= which; UpdateZOI(); }
-  void SetOn(std::pair<int, int> cell) { state.Set(cell); unknown.Erase(cell); dirty.Set(cell); UpdateZOI(); }
-  void SetOff(std::pair<int, int> cell) { state.Erase(cell); unknown.Erase(cell); dirty.Set(cell); UpdateZOI(); }
+  // In a symmetric search these set the cell's whole orbit.
+  void SetOn(std::pair<int, int> cell) { SetCell(cell, true); }
+  void SetOff(std::pair<int, int> cell) { SetCell(cell, false); }
+  void SetCell(std::pair<int, int> cell, bool value) {
+    auto set = [&](std::pair<int, int> c) { state.Set(c, value); unknown.Erase(c); dirty.Set(c); };
+    if (gSym.on)
+      for (auto &c : gSym.Orbit(cell)) set(c);
+    else
+      set(cell);
+    UpdateZOI();
+  }
 
   // Upstream kept count options in sync with state/unknown; nothing to do here.
   PropagateResult SynchroniseStateKnown() { return {true, false}; }
@@ -130,7 +140,8 @@ PropagateResult LifeStableState::Propagate() {
         col &= col - 1;
         unsigned on9 = StableIndex9(state, x, y);
         unsigned unk9 = StableIndex9(unknown, x, y);
-        uint32_t v = gIntRule.still[(unk9 << 9) | on9];
+        const auto &still = gSym.on ? gSym.TiesAt(x, y).still : gIntRule.still;
+        uint32_t v = still[(unk9 << 9) | on9];
         if (!(v >> 31)) {
           fullCheck = true; // leave the state to be fully re-checked
           return {false, true};
@@ -225,7 +236,10 @@ PropagateResult LifeStableState::TestUnknowns(const LifeState &cells) {
   bool anyChanges = false;
   while (!remainingCells.IsEmpty()) {
     auto cell = remainingCells.FirstOn();
-    remainingCells.Erase(cell);
+    if (gSym.on)
+      for (auto &c : gSym.Orbit(cell)) remainingCells.Erase(c);
+    else
+      remainingCells.Erase(cell);
     auto result = TestUnknown(cell);
     if (!result.consistent)
       return {false, false};
